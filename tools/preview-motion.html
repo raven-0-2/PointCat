@@ -1,0 +1,48 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>html{overflow:hidden;background:#f9f8f3}*{margin:0}canvas:first-child{display:none}</style>
+<canvas></canvas><canvas width="1180" height="730"></canvas>
+<script>
+let clock = 0;
+Object.defineProperty(performance,"now",{value:()=>clock});
+window.__TAURI__={core:{invoke:()=>Promise.resolve()}};
+window.requestAnimationFrame=()=>1;
+Object.defineProperty(window,"innerWidth",{value:256});
+Object.defineProperty(window,"innerHeight",{value:256});
+Object.defineProperty(window,"devicePixelRatio",{value:4});
+</script>
+<script src="../ui/poses.js"></script>
+<script src="../ui/roll.js"></script>
+<script src="../ui/balls.js"></script>
+<script src="../ui/kitten.js"></script>
+<script src="../ui/cat.js"></script>
+<script>
+const sheet=document.querySelectorAll("canvas")[1].getContext("2d");
+sheet.fillStyle="#18202a"; sheet.font="bold 33px Segoe UI"; sheet.fillText("PointCat   /   In motion",32,52);
+const titles=["Walk","Turn","Approach","Run","Front","Three-quarter","Profile","Back","Solid","Bullseye","Star","Stripes","Yarn"];
+function stamp(i) {
+  const isBall = i>7;
+  const width = isBall ? 214:270;
+  const x=32+(isBall ? (i-8)*225 : (i%4)*282), y=isBall ? 517 : 82+Math.floor(i/4)*217;
+  sheet.fillStyle=isBall ? "#f1dfbd" : "#cddfdf";sheet.beginPath();sheet.roundRect(x,y,width,161,12);sheet.fill();
+  const scale=isBall ? 1.91 : 2.02;
+  const offset=128*scale;
+  sheet.drawImage(canvas,x+width/2-offset-follower.x*scale*(isBall ? 1.12 : .74),y+79-offset-follower.y*scale*.95,2*offset,2*offset);
+  sheet.font="600 19px Segoe UI";sheet.fillStyle="#273236";sheet.fillText(titles[i],x+3,y+189);
+}
+function sample(i, angle, velocity, phase) {
+  clock+=16; active=movedAt=clock; yaw=aim=gaze=tailYaw=angle*Math.PI/180;
+  follower.x=-Math.sin(yaw)*26;
+  follower.y=angle===180 ? 37 : -24-10*Math.cos(yaw);
+  pivotLift=trail=pending=0;
+  step=phase; speed=velocity; gait=velocity>0?1:0;
+  draw(clock); stamp(i);
+}
+sample(0,-90,95,0); sample(1,-42,230,3.1); sample(2,0,200,0);sample(3,90,1200,-.35);
+sample(4,0,0,0); sample(5,49,0,0);sample(6,90,0,0);sample(7,180,0,0);
+dragging=true;
+for(let i=0;i<5;i++){
+ const c=[0x101016,0xf06baf,0xffca32,0x37abed,0xed7651][i];
+ configureCat(100,0x101016,true,c,i,c,i);sample(8+i,66,130,1.4+i*1.5);
+}
+</script>

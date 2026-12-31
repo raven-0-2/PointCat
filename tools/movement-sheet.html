@@ -1,0 +1,73 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>PointCat · Movement study</title>
+<style>
+*{box-sizing:border-box} body{font:16px "Segoe UI",sans-serif;color:#172e30;background:#f8f7f0;margin:0 auto;padding:26px 32px;width:1060px}
+body>canvas{display:none}header{display:flex;align-items:center;gap:20px}h1{margin:0;font-size:29px;letter-spacing:-1px}
+header p{margin-left:auto;color:#446562}#poses{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:18px}
+figure{margin:0;background:#dfede7;border-radius:16px;overflow:hidden;position:relative}
+figure:nth-child(n+5){background:#e8e7f3}figure:nth-child(n+9){background:#fae9ce}figure:nth-child(n+13){background:#dce9ef}
+figure canvas{width:100%;display:block}figcaption{font-weight:600;position:absolute;bottom:10px;left:16px}
+#native{display:block;width:64px;height:64px}#native+span{font-size:13px;color:#446562;margin-left:-12px}
+</style>
+<canvas></canvas>
+<header><h1>PointCat &nbsp; / &nbsp; Movement study</h1><p>Orange tabby &nbsp; · &nbsp; 16 poses</p>
+<canvas id="native" width="64" height="64"></canvas><span>Popup<br>cursor</span></header>
+<main id="poses"></main>
+<script>
+let clock=0;
+Object.defineProperty(performance,'now',{value:()=>clock});
+window.__TAURI__={core:{invoke:async (cmd,data)=>{
+  if(cmd==="popup_art") document.getElementById("native").getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(data),64,64),0,0);
+}}};
+window.requestAnimationFrame=()=>1;
+Object.defineProperty(window,"innerWidth",{value:256});
+Object.defineProperty(window,"innerHeight",{value:256});
+Object.defineProperty(window,"devicePixelRatio",{value:3});
+</script>
+<script src="../ui/poses.js"></script><script src="../ui/roll.js"></script>
+<script src="../ui/balls.js"></script><script src="../ui/kitten.js"></script><script src="../ui/cat.js"></script>
+<script>
+configureCat(100,0xea8430,true,0x1e2534,0,0x457965,4,true);
+function show(title, angle, overrides=()=>{}) {
+  clock+=40000;
+  lastFrame=active=movedAt=clock;
+  loading=hard=dragging=false;
+  shakeAt=meowAt=swatAt=busyAt=wakeAt=-Infinity;
+  tumble=null;
+  speed=gait=pivot=pivotLift=pending=trail=step=wakeDistance=0;
+  yaw=aim=gaze=tailYaw=angle*Math.PI/180;
+  facing=angle<0?1:-1;
+  follower.x=-Math.sin(yaw)*27;
+  follower.y=-24-10*Math.cos(yaw);
+  overrides();
+  draw(clock);
+  const card=document.createElement("figure");
+  const tile=document.createElement("canvas");
+  tile.width=480;tile.height=326;
+  const out=tile.getContext("2d");
+  const x=tumble?32:follower.x;
+  const zoom=clock-meowAt<1300?2.88:3.76;
+  out.drawImage(canvas,240-zoom*(128+x*.57), (clock-meowAt<1300?187:142)-zoom*(128+follower.y),256*zoom,256*zoom);
+  const caption=document.createElement("figcaption");
+  caption.textContent=title;
+  card.append(tile,caption);
+  document.getElementById("poses").append(card);
+}
+show("Idle",35);
+show("Walk",-90,()=>{speed=80;gait=1;step=.12});
+show("Run",90,()=>{speed=810;gait=1;step=-.48});
+show("Sit",-64,()=>{active-=4300});
+show("Loading",55,()=>{loading=true;busyAt=clock-450;step=2});
+show("Lie down",-58,()=>{active-=14800});
+show("Sleep",62,()=>{active-=31700});
+show("Wake up",-70,()=>{wakeAt=clock-473});
+show("Left paw",-52,()=>{paws=1;swatAt=clock-174});
+show("Right paw",52,()=>{paws=2;swatAt=clock-174});
+show("Both paws",0,()=>{paws=3;swatAt=clock-214});
+show("Spin and fall",-71,()=>{hard=true;shakeAt=clock-1590});
+show("Purr and turn",-85,()=>{shakeAt=clock-810});
+show("Stretch",80,()=>{active-=6750});
+show("Meow",-56,()=>{meowAt=clock-370});
+show("Roll",-90,()=>{tumble=new Somersault(clock-363,-120,1,32)});
+</script>

@@ -1,0 +1,11 @@
+/src-tauri/target/
+/src-tauri/gen/
+/dist/
+
+/demo/
+*.mp4
+*.log
+.env
+.env.*
+*.key
+*.pfx

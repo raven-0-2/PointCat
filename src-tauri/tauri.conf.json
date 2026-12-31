@@ -1,0 +1,14 @@
+{
+  "productName": "PointCat",
+  "version": "1.0.0",
+  "identifier": "local.pointcat.desktop",
+  "build": { "frontendDist": "../ui" },
+  "app": {
+    "windows": [],
+    "withGlobalTauri": true,
+    "security": {
+      "csp": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self'; base-uri 'none'; frame-src 'none'; form-action 'none'"
+    }
+  },
+  "bundle": { "active": false, "publisher": "R4V3N", "icon": ["icons/icon.ico"] }
+}

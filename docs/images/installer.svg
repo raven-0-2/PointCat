@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="252" height="66" viewBox="0 0 252 66" role="img" aria-label="Download installer for Windows x64">
+  <title>Download installer for Windows x64</title>
+  <rect x=".5" y=".5" width="251" height="65" rx="14" fill="#ffbd88" stroke="#201e31" stroke-opacity=".14"/>
+  <circle cx="34" cy="33" r="20" fill="#201e31"/>
+  <path d="M34 22v14m-6-6 6 6 6-6m-15 7v5h18v-5" fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4"/>
+  <g fill="#201e31" font-family="Segoe UI, Arial, sans-serif">
+    <text x="68" y="29" font-size="17" font-weight="700">Download installer</text>
+    <text x="69" y="49" font-size="13" font-weight="500">MSI   ·   5.6 MiB</text>
+  </g>
+</svg>

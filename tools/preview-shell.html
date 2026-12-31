@@ -1,0 +1,58 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>PointCat · Windows cursor frames</title>
+<style>
+  body {margin:32px; background:#14212b; color:#f8f3ec; font:16px "Segoe UI",sans-serif}
+  h1 {font-size:23px; margin:0 0 6px}
+  p {margin:0 0 20px; color:#acccda}
+  h2 {margin:18px 0 8px; font-size:16px; font-weight:500}
+  body>canvas {display:none}
+  section {display:flex; gap:10px}
+  section canvas {width:128px;height:128px; background:#e0ebe9; border-radius:12px}
+</style>
+<canvas></canvas>
+<h1>PointCat on Windows panels</h1>
+<p>Successive 64 × 64 cursor frames shown at twice their size. The ball stays on the click point.</p>
+<script>
+let clock=0, destination;
+Object.defineProperty(performance,"now",{value:()=>clock});
+window.__TAURI__={core:{invoke:async (cmd,data)=>{
+  if (!destination || cmd!=="popup_art") return;
+  const tile=document.createElement("canvas");
+  tile.width=tile.height=64;
+  const image=new ImageData(new Uint8ClampedArray(data),64,64);
+  if (!image.data[(54*64+54)*4+3]) throw Error("Missing hotspot");
+  tile.getContext("2d").putImageData(image,0,0);
+  destination.appendChild(tile);
+}}};
+window.requestAnimationFrame=()=>1;
+</script>
+<script src="../ui/poses.js"></script><script src="../ui/roll.js"></script>
+<script src="../ui/balls.js"></script><script src="../ui/kitten.js"></script><script src="../ui/cat.js"></script>
+<script>
+async function series(label, dx, dy, velocity) {
+  const title=document.createElement("h2");
+  title.textContent=label;
+  document.body.appendChild(title);
+  const row=document.createElement("section");
+  document.body.appendChild(row);
+  for(let i=0;i<28;i++) {
+    clock+=50;
+    motion(dx,dy,velocity,false);
+    if(i===20) destination=row;
+    popupFrame();
+    await Promise.resolve();
+    await Promise.resolve();
+  }
+  destination=null;
+}
+(async()=>{
+  configureCat(100,0x101016,true,0xde5a3c,4);
+  popupMode(true);
+  await series("Walk right",4,0,80);
+  await series("Run left",-40,0,800);
+  configureCat(100,0xe58033,true,0x177691,2,0xed7651,4,true);
+  await series("Walk towards you",0,2,40);
+  await series("Turn away", -3,-5,116);
+})();
+</script>
