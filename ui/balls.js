@@ -56,12 +56,13 @@ function drawBall(x, y, radius, style, angle) {
   ctx.restore();
 }
 
+function markerStyle(){return tuning.pointer?pointerBall:{...pointerBall,design:0}}
 function ballRadius() {
-  return pointerBall.design === 0 ? 4.35 : 5.65;
+  return tuning.pointer ? (pointerBall.design===0 ? 4.35 : 5.65)*tuning.ballSize/100 : 2.25;
 }
 
 function hotspot() {
-  drawBall(0, 0, ballRadius(), pointerBall, ballSpin);
+  drawBall(0, 0, ballRadius()*(tuning.pointer?1:1/size), markerStyle(), ballSpin);
 }
 
 function drawToy(p, now) {
@@ -74,5 +75,5 @@ function drawToy(p, now) {
   line(cord, 2.7, dragBall.detail);
   line(cord, 1.45, dragBall.fill);
   const spin = dragging ? yarnAngle : (now - toyPreviewUntil) / 320;
-  drawBall(dx, dy, 8.6, dragBall, spin);
+  drawBall(dx, dy, 8.6*tuning.toySize/100, dragBall, spin);
 }

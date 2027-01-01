@@ -1,7 +1,6 @@
 [package]
 name = "pointcat"
-version = "1.0.0"
-authors = ["R4V3N"]
+version = "2.0.0"
 edition = "2021"
 publish = false
 
@@ -11,13 +10,33 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+tauri = { version = "2", features = ["tray-icon", "image-ico", "image-png"] }
+
+[target.'cfg(unix)'.dependencies]
+global-hotkey = "0.7"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+x11-dl = "2.21"
+gio = "0.22"
+gtk = "0.19"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["NSGeometry", "NSData"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSEvent", "NSWindow", "NSScreen", "NSSound", "block2"] }
+
+[target.'cfg(windows)'.dependencies]
+webview2-com = { version = "0.39.1", optional = true }
 windows = { version = "0.62", features = [
   "Win32_Media_Audio_Endpoints", "Win32_System_Com_StructuredStorage",
   "Win32_System_Variant", "Win32_UI_Accessibility"
 ] }
-tauri = { version = "2", features = ["tray-icon", "image-ico"] }
 windows-sys = { version = "0.61", features = [
   "Win32_Foundation",
+  "Win32_Security",
+  "Win32_UI_Accessibility",
+  "Win32_UI_Shell",
   "Win32_Graphics_Gdi",
   "Win32_Media_Audio",
   "Win32_System_Registry",
@@ -36,6 +55,7 @@ windows-sys = { version = "0.61", features = [
 ] }
 
 [features]
+studio-test = ["dep:webview2-com"]
 default = ["custom-protocol"]
 custom-protocol = ["tauri/custom-protocol"]
 

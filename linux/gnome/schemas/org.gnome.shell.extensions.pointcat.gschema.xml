@@ -1,0 +1,8 @@
+<schemalist>
+  <schema id="org.gnome.shell.extensions.pointcat" path="/org/gnome/shell/extensions/pointcat/">
+    <key name="pointcat-toggle" type="as">
+      <default>['&lt;Control&gt;&lt;Alt&gt;c']</default>
+      <summary>Pause or resume PointCat</summary>
+    </key>
+  </schema>
+</schemalist>

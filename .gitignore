@@ -9,3 +9,5 @@
 .env.*
 *.key
 *.pfx
+.DS_Store
+Thumbs.db

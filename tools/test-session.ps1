@@ -1,5 +1,5 @@
 # Simulate Windows notifications on this test instance only. No real lock or sleep.
-param([string]$Exe = "$PSScriptRoot\..\src-tauri\target\debug\pointcat.exe")
+param([string]$Exe = "$PSScriptRoot\..\src-tauri\target\debug\pointcat.exe",[switch]$WithSettings)
 $ErrorActionPreference = 'Stop'
 if (Get-Process pointcat -ErrorAction SilentlyContinue) { throw 'Quit PointCat before testing.' }
 Add-Type @"
@@ -21,6 +21,7 @@ public static class SessionProbe {
     }
     public static IntPtr Session(int pid) { return Find(pid,"PointCat.Session",null); }
     public static IntPtr Overlay(int pid) { return Find(pid,null,"PointCat"); }
+    public static IntPtr Settings(int pid) { return Find(pid,null,"PointCat Settings"); }
 }
 "@
 function Get-TestGuard {
@@ -42,11 +43,17 @@ function Confirm-TestState($visible) {
         throw "Unexpected overlay state, expected visible=$visible with watchdog $($guard.Id)"
     }
 }
-$proc=Start-Process -FilePath $Exe -WindowStyle Hidden -PassThru
+$options=@{}
+if ($WithSettings) { $options.ArgumentList='--settings' }
+$proc=Start-Process -FilePath $Exe -WindowStyle Hidden -PassThru @options
 try {
     Start-Sleep -Seconds 4
     $guard=Get-TestGuard
     $overlay=[SessionProbe]::Overlay($proc.Id)
+    if ($WithSettings) {
+        $settings=[SessionProbe]::Settings($proc.Id)
+        if (![SessionProbe]::IsWindowVisible($settings)){throw 'Settings did not open'}
+    }
     Confirm-TestState $true
     Send-TestNotification 0x2b1 7 # lock
     Start-Sleep -Milliseconds 1600
@@ -70,7 +77,11 @@ try {
     "Restarted once with watchdog $($guard.Id)"
 } finally {
     if ($overlay) { $null=[SessionProbe]::PostMessageW($overlay,16,0,0) }
-    if (!$proc.WaitForExit(3000)) { $proc.Kill(); $proc.WaitForExit() }
+    if (!$proc.WaitForExit(4500)) {
+        $proc.Kill()
+        $proc.WaitForExit()
+        throw 'Controller did not exit cleanly'
+    }
     Start-Sleep -Milliseconds 900
     Get-ChildItem "$env:LOCALAPPDATA\PointCat\logs" -Filter '*.log' | ForEach-Object {Get-Content $_.FullName -Tail 18}
 }

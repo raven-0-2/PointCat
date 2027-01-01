@@ -41,7 +41,8 @@ function aimAt(dx, dy, velocity, now) {
 function chaseOffset(direction) {
   const sx = Math.sin(direction), z = Math.cos(direction);
   const rear = ease((-z-.16)/.84);
-  return [-sx * (26 + Math.max(-z,0)*14), -24 - Math.max(0,z)*10 + 61*rear];
+  const offset=tuning.gap-40;
+  return [-sx*(26+Math.max(-z,0)*14+offset*.78), -24-Math.max(0,z)*10+61*rear-z*offset*.55];
 }
 
 function follow(dt, now) {
@@ -53,7 +54,8 @@ function follow(dt, now) {
       active = now;
       gait = mix(gait, 1, response(dt,36));
       speed = tripMotion.running ? 650 : 110;
-      step = (step + dt*tau*(tripMotion.running ? 4.1 : 3.2)) % tau;
+      const pace = (tripMotion.returning?tuning.returnSpeed:tuning.awaySpeed)/100;
+      step = (step+dt*tau*(tripMotion.running?4.1:3.2)*pace*rate())%tau;
     }
     return;
   }
@@ -65,9 +67,11 @@ function follow(dt, now) {
     const side = Math.abs(follower.x) < 3 ? facing : Math.sign(follower.x);
     aim = steer(aim, -side * .86, response(dt, 7));
   }
-  yaw = steer(yaw, aim, response(dt, 36));
-  gaze = steer(gaze, aim, response(dt, 53));
-  tailYaw = steer(tailYaw, yaw, response(dt, 13));
+  const turnRate=2**((tuning.turning-70)/45);
+  const settle=2**((58-tuning.smooth)/46);
+  yaw = steer(yaw, aim, response(dt, 36*turnRate));
+  gaze = steer(gaze, aim, response(dt, 53*turnRate));
+  tailYaw = steer(tailYaw, yaw, response(dt, 13*turnRate));
   const sx = Math.sin(yaw), z = Math.cos(yaw);
   const [targetX,targetY] = chaseOffset(yaw);
 
@@ -78,10 +82,10 @@ function follow(dt, now) {
   const baseX = oldX + sx*trail, baseY = oldY + z*trail + pivotLift;
   const gap = Math.hypot(targetX-baseX,targetY-baseY);
   // A single fast sample can already have crossed the entire gap.
-  const blend = resting ? response(dt, 10) :
-    Math.min(1, Math.max(response(dt,32), distance/48), distance / Math.max(.001,gap));
+  const blend = resting ? response(dt, 10*settle) :
+    Math.min(1, Math.max(response(dt,32*settle), distance*settle/48), distance / Math.max(.001,gap));
   const closing = Math.max(0, (targetX-baseX)*sx + (targetY-baseY)*z);
-  trail = Math.min(7, trail + Math.max(0,distance-closing*blend)*.14) * Math.exp(-dt*17);
+  trail = Math.min(7, trail + Math.max(0,distance-closing*blend)*.14) * Math.exp(-dt*17*settle);
   follower.x = mix(baseX,targetX,blend) - sx*trail;
   follower.y = mix(baseY,targetY,blend) - z*trail;
   const forward = Math.max(0,(deltaX+follower.x-oldX)*sx + (deltaY+follower.y-oldY-pivotLift)*z);
@@ -106,7 +110,8 @@ function follow(dt, now) {
   const cadence = mix(4.25,1/.44,ease((speed-130)/430));
   const advance = loading ? dt*2.65 : Math.min(pending,dt*cadence);
   pending = Math.max(0,Math.min(.1,pending-advance));
-  step = (step + advance*tau) % tau;
+  const frequency=mix(tuning.pace,tuning.rushing,ease((speed-130)/430))/100;
+  step = (step + advance*tau*frequency*rate()) % tau;
 }
 
 // Phase zero is touchdown. During stance the paw travels back at the
@@ -123,31 +128,32 @@ function pawCycle(phase, run) {
 
 function skeleton(now) {
   const idle = dragging ? Math.min(220,now-active) : Math.max(0, now-active);
-  const t = now / 1000;
+  const t = now * rate() / 1000;
   const hold = (age,start,peak,release,end) =>
     ease((age-start)/(peak-start)) * (1-ease((age-release)/(end-release)));
   // A tiny nudge lets the full wake-up play. Continued travel shortens it
   // so the cat can follow immediately when the user is working.
-  const wake = now-wakeAt + Math.max(0,wakeDistance-3)*90;
+  const wake = elapsed(now,wakeAt) + Math.max(0,wakeDistance-3)*90;
   const waking = wake < 2800;
-  const stretch = Math.max(hold(wake,640,1190,1810,2430),
-    loading || dragging || parked ? 0 : hold(idle,5400,6150,7250,8200));
-  const shake = now-shakeAt;
+  const stretch = !fx(3) ? 0 : Math.max(hold(wake,640,1190,1810,2430),
+    loading || dragging || parked ? 0 : idle>=tuning.lieTime*1000 ? 0 : hold(idle-tuning.sitTime*1000,2400,3150,4250,5200));
+  const shake = elapsed(now,shakeAt);
   const purr = hard ? 0 : hold(shake,120,490,1960,2600);
   const spin = hard ? ease(shake/830) : 0;
   const fall = hard ? hold(shake,810,1040,2000,2510) : 0;
   const turn = hard ? spin*2 : ease((shake-320)/1960);
-  const chasing = loading ? (now-busyAt)%3200 : 0;
+  const chasing = loading ? elapsed(now,busyAt)%3200 : 0;
   const chase = loading ? 1-ease((chasing-1660)/300)+ease((chasing-2850)/350) : 0;
-  const walk = loading ? chase : Math.max(gait,purr*.54,Math.sin(spin*Math.PI))*(1-fall);
-  const run = loading ? chase*.62 : ease((speed - 130) / 430) * walk;
-  const sit = loading ? 1-chase : Math.max(ease((idle-3000)/365)*(1-stretch),1-ease((wake-390)/570),fall);
-  const lie = loading ? 0 : Math.max(ease((idle-10000)/550),1-ease((wake-90)/560),fall);
-  const sleep = loading ? 0 : ease((idle-30000)/500);
-  const swipe = (now-swatAt)/(paws===3 ? 520 : 420);
+  const moving=fx(0)|| (fx(1)&&speed>130) ? gait:0;
+  const walk = loading ? chase : Math.max(moving,purr*.54,Math.sin(spin*Math.PI))*(1-fall);
+  const run = loading ? chase*.62 : fx(1) && !tuning.reduced ? ease((speed - 130) / 430) * walk : 0;
+  const sit = loading ? 1-chase : Math.max((fx(2)?ease((idle-tuning.sitTime*1000)/365):0)*(1-stretch),1-ease((wake-390)/570),fall);
+  const lie = loading ? 0 : Math.max((fx(4)?ease((idle-tuning.lieTime*1000)/550):0),1-ease((wake-90)/560),fall);
+  const sleep = loading || !fx(5) ? 0 : ease((idle-tuning.sleepTime*1000)/500);
+  const swipe = elapsed(now,swatAt)/(paws===3 ? 520 : 420);
   const windup = hold(swipe,0,.21,.245,.36);
   const swat = hold(swipe,.21,.34,.55,.92);
-  const meow = hold(now-meowAt,0,215,615,1100);
+  const meow = hold(elapsed(now,meowAt),0,215,615,1100);
   const watch = Math.atan2(-follower.x,9);
   const twirl = tau * (turn + ease(chasing/1800)*2);
   const body = steer(yaw,watch,pivot) + twirl;
@@ -157,7 +163,7 @@ function skeleton(now) {
   const extension = Math.cos(phase+.46);
   const reach = run * Math.max(0,extension);
   const lift = Math.max(0, Math.cos(step+.63))*run*2.7;
-  const bounce = -Math.cos(2*phase-.32)*walk*(1-run);
+  const bounce = tuning.reduced ? 0 : -Math.cos(2*phase-.32)*walk*(1-run);
   const bob = bounce*.58 + lift + breath*(1-walk*.75);
   // Project fore/aft, left/right and height onto a slightly elevated view.
   function project(long, lateral, height) {
@@ -345,7 +351,7 @@ function drawHead(p, edge, color) {
 }
 
 function drawKitten(p) {
-  for (const edge of outline ? [2.4,0] : [0]) {
+  for (const edge of outline ? [strokeWidth,0] : [0]) {
     const color=edge ? white : ink;
     drawTail(p.tail,edge,color);
     for (const leg of p.legs) {
@@ -374,7 +380,7 @@ function drawKitten(p) {
   }
   for (const leg of p.legs) {
     if (leg.striking>.15) {
-      if (outline) oval(...leg.foot,4.6,4.6,white);
+      if (outline) oval(...leg.foot,3.5+strokeWidth/2,3.5+strokeWidth/2,white);
       oval(...leg.foot,3.65,3.65,ink);
       oval(...leg.foot,1.8,1.6,"#ffa8a2");
     }

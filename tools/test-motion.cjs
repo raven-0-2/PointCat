@@ -355,3 +355,55 @@ for (const [dx, velocity] of [[4,80],[-40,800]]) {
 }
 sandbox.window.popupMode(false);
 console.log("Windows panel walk and run advance without requestAnimationFrame.");
+
+// Exercise the actual ninth configureCat argument sent by the Rust tracker.
+function studio(options) {
+  sandbox.window.configureCat(100,0xe87828,true,0x112233,2,0x887766,4,true,options);
+}
+studio({eye:0x00ff00,edge:0xf28c2e,mark:0x908015,width:13,ballSize:125,toySize:70});
+assert(run("yellow==='#00ff00' && white==='#f28c2e' && marking==='#908015' && strokeWidth===1.3"));
+assert(Math.abs(run("ballRadius()")-5.65*1.25)<.001);
+studio({pointer:false,toy:false,effects:Array(17).fill(false)});
+assert(run("ballRadius()>=2 && markerStyle().design===0"));
+sandbox.window.react(1,true,-120);
+sandbox.window.motion(23,8,800,true);
+assert(run("!dragging && !tumble && !loading"));
+at(now+25);
+assert.equal(at(now+50000).sleep,0);
+studio({sitTime:2,lieTime:6,sleepTime:15});
+run("active=performance.now();wakeAt=shakeAt=swatAt=-Infinity");
+assert.equal(at(now+2450).sit,1);
+assert.equal(at(now+4200).lie,1);
+assert.equal(at(now+9200).sleep,1);
+sandbox.window.popupMode(false,true,true);
+sandbox.window.trip(1.1,true,1,false);
+for(let i=0;i<12;i++)at(now+17);
+assert(run("tripMotion.running && !tripMotion.returning && follower.x===0 && follower.y===-20"));
+sandbox.window.popupMode(false,true,true);
+sandbox.window.trip(-1.1,false,1,true);
+for(let i=0;i<12;i++)at(now+17);
+assert(run("!tripMotion.running && tripMotion.returning && follower.x>18"));
+sandbox.window.popupMode(false,false);
+assert(run("follower.x>18"));
+console.log("Studio colouring, marker, disabled reactions, custom idle times and reversed trip gaits passed.");
+
+// A suspended or just-shown overlay must never claim a visible click marker.
+const reports = [];
+sandbox.window.__TAURI__.core.invoke = (cmd, data) => {
+  if (cmd === "painted") reports.push(data.visible);
+  return Promise.resolve();
+};
+at(now+17);
+sandbox.window.suspendOverlay();
+now+=3200;
+run("requestDraw(); heartbeat()");
+assert.equal(run("frame"),null);
+assert.equal(reports.at(-1),false);
+sandbox.window.popupMode(false);
+assert(run("frame != null && needsPaint"));
+at(now+17);
+assert.equal(reports.at(-1),true);
+sandbox.document.hidden=true;
+run("heartbeat()");
+assert.equal(reports.at(-1),false);
+console.log("Suspend, resume and fresh marker confirmation passed.");

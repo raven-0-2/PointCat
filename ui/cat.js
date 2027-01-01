@@ -2,7 +2,23 @@
 
 const canvas = document.querySelector("canvas");
 let ctx = canvas.getContext("2d", { alpha: true });
-const yellow = "#ffda38", white = "#fffefa";
+const preview = canvas.hasAttribute?.("data-preview") === true;
+let yellow = "#ffda38", white = "#fffefa", strokeWidth = 2.4;
+const normal = {
+  eye:0xffda38,edge:0xfffefa,width:24,mark:null,ballSize:100,toySize:100,pointer:true,toy:true,
+  pace:100,rushing:100,smooth:58,turning:70,gap:40,anim:100,sensitivity:55,
+  sitTime:3,lieTime:10,sleepTime:30,awaySpeed:100,returnSpeed:100,
+  effects:Array(17).fill(true),bubble:true,reduced:false,performance:false
+};
+let tuning=normal;
+const fx=i=>tuning.effects[i];
+const rate=()=>tuning.anim/100;
+const elapsed=(now,start)=>(now-start)*rate();
+function stripeFor(color){
+  const rgb=[color>>16,(color>>8)&255,color&255];
+  const dark=rgb[0]*.3+rgb[1]*.59+rgb[2]*.11<79;
+  return hex(rgb.reduce((v,c)=>(v<<8)+Math.round(dark?64+c*.72:c*.56),0));
+}
 let ink = "#101016", size = 1, outline = true;
 let stripes = false, marking = "#514e5d", popup = false, parked = false, needsPaint = false;
 const tau = Math.PI * 2;
@@ -10,6 +26,16 @@ const clamp = x => Math.max(0, Math.min(1, x));
 function ease(x) { x = clamp(x); return x * x * (3 - 2 * x); }
 const mix = (a, b, t) => a + (b - a) * t;
 const pt = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t)];
+
+function bubblePath(x,y,w,h,r) {
+  if(ctx.roundRect){ctx.roundRect(x,y,w,h,r);return;}
+  ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r);
+  ctx.arcTo(x,y,x+w,y,r);
+  ctx.closePath();
+}
 
 function oval(x, y, w, h, color) {
   ctx.beginPath();
@@ -30,20 +56,31 @@ function line(points, width, color) {
 
 let active = performance.now(), lastFrame = active, speed = 0, step = 0;
 let facing = 1, loading = false;
-let timer, frame;
+let timer, frame, suspended = false;
+function cancelDraw() {
+  clearTimeout(timer);
+  if (frame != null) cancelAnimationFrame(frame);
+  frame = null;
+}
+window.suspendOverlay = () => {
+  suspended = true;
+  dragging = false;
+  cancelDraw();
+};
 let meowAt = -Infinity, wakeAt = -Infinity, busyAt = -Infinity, wakeDistance = 0;
 // The native window travels in global coordinates. These offsets are local
 // to its centre, so starting/stopping a trip preserves the last drawn pose.
 let tripMotion = null;
 let lastBody = [follower.x, follower.y];
 window.popupMode = (covered, corner = false, traveling = false) => {
+  // A queued animation frame can be stranded when WebView2 is hidden.
+  // Require a new frame each time the controller shows the overlay.
+  cancelDraw();
+  suspended = false;
   const now = performance.now();
   if (covered !== popup) {
     popup = covered;
     if (covered) {
-      if (frame != null) cancelAnimationFrame(frame);
-      frame = null;
-      clearTimeout(timer);
       ctx.resetTransform();
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       dragging = loading = hard = false;
@@ -53,7 +90,7 @@ window.popupMode = (covered, corner = false, traveling = false) => {
     }
   }
   if (corner || parked) {
-    const returning = tripMotion?.running;
+    const returning = tripMotion?.returning;
     tripMotion = null;
     parked = corner;
     active = now;
@@ -66,7 +103,7 @@ window.popupMode = (covered, corner = false, traveling = false) => {
       // Capture before reorienting. This also handles reversing mid-walk.
       [follower.x, follower.y] = lastBody;
     } else if (parked) {
-      active = now - 3000;
+      active = now - tuning.sitTime*1000;
       aim = -.86;
       facing = 1;
       follower.x = 0;
@@ -87,16 +124,16 @@ window.popupMode = (covered, corner = false, traveling = false) => {
   requestDraw();
 };
 
-window.trip = (angle, running, blend) => {
+window.trip = (angle, running, blend, returning=running) => {
   if (!parked) return;
-  if (!tripMotion || tripMotion.running !== running) {
-    tripMotion = { running, from: lastBody };
+  if (!tripMotion || tripMotion.returning !== returning || tripMotion.running !== running) {
+    tripMotion = { running, returning, from: lastBody };
     yaw = gaze = tailYaw = angle;
   }
   aim = angle;
   if (Math.abs(arc(yaw,aim)) > 1.65) yaw = gaze = tailYaw = aim;
   facing = Math.sin(angle) > 0 ? -1 : 1;
-  const to = running ? chaseOffset(angle) : [0,-20];
+  const to = returning ? chaseOffset(angle) : [0,-20];
   [follower.x, follower.y] = pt(tripMotion.from, to, ease(blend));
   active = performance.now();
   requestDraw();
@@ -110,6 +147,7 @@ window.markerDpi = dpi => {
   sendNative(null, true);
 };
 function sendNative(pose, standalone = false) {
+  if (window.pointcatDesktop) return;
   if (typeof OffscreenCanvas === "undefined" || (pose && sending)) return;
   const original = ctx;
   try {
@@ -127,15 +165,15 @@ function sendNative(pose, standalone = false) {
       drawKitten(pose);
       ctx.restore();
     }
-    const radius = ballRadius()*size;
+    const radius = ballRadius()*(tuning.pointer?size:1);
     if (standalone) {
       ctx.save();
       ctx.translate(32.5,32.5);
       const scale = Math.min(ballDpi/96, 30/(radius+1.2));
       ctx.scale(scale,scale);
-      drawBall(0,0,radius,pointerBall,0);
+      drawBall(0,0,radius,markerStyle(),0);
       ctx.restore();
-    } else drawBall(54.5,54.5,Math.min(8,radius),pointerBall,pose ? ballSpin : 0);
+    } else drawBall(54.5,54.5,Math.min(8,radius),markerStyle(),pose ? ballSpin : 0);
     const data = ctx.getImageData(0,0,64,64).data;
     const cmd = standalone ? "ball_art" : pose ? "popup_art" : "marker_art";
     const sent = window.__TAURI__.core.invoke(cmd, data.buffer);
@@ -157,7 +195,15 @@ window.popupFrame = () => {
   sendNative(skeleton(now));
 };
 window.configureCat = (percent, color, border = true, pointerColor = 0x101016,
-    pointerDesign = 0, toyColor = 0xed7651, toyDesign = 4, striped = false) => {
+    pointerDesign = 0, toyColor = 0xed7651, toyDesign = 4, striped = false, studio = {}) => {
+  tuning={...normal,...studio};
+  yellow=hex(tuning.eye);white=hex(tuning.edge);strokeWidth=tuning.width/10;
+  if(!fx(10)||!tuning.toy){dragging=false;toyPreviewUntil=0;}
+  if(!fx(15)||tuning.reduced)loading=false;
+  if(tuning.reduced || !fx(hard?14:13))shakeAt=-Infinity;
+  if(!fx(16))meowAt=-Infinity;
+  if(!fx(6))wakeAt=-Infinity;
+  if(tuning.reduced || (tumble && !fx(tumble.direction===1?11:12)))tumble=null;
   if (dragBall.fill !== hex(toyColor) || dragBall.design !== toyDesign) {
     toyPreviewUntil = performance.now() + 1500;
   }
@@ -167,15 +213,15 @@ window.configureCat = (percent, color, border = true, pointerColor = 0x101016,
   size = percent / 100;
   ink = hex(color);
   stripes = striped;
-  const rgb = [color >> 16, (color >> 8) & 255, color & 255];
-  const dark = rgb[0]*.3 + rgb[1]*.59 + rgb[2]*.11 < 79;
-  marking = "rgb("+rgb.map(channel => Math.round(dark ? 64+channel*.72 : channel*.56)).join(",")+")";
+  marking = tuning.mark==null ? stripeFor(color) : hex(tuning.mark);
+  if(preview)return;
   sendNative(null);
   window.markerDpi(ballDpi);
   sendNative(skeleton(performance.now()));
   requestDraw();
 };
 window.meow = () => {
+  if(!fx(16))return;
   wakeAt = -Infinity;
   meowAt = active = performance.now();
   requestDraw();
@@ -188,6 +234,9 @@ function detectShake(dx, dy, now) {
   // Count back-and-forth strokes, ignoring jitter and single fast sweeps.
   if (hard && now - shakeAt < 2300) return;
   while (strokes.length && now - strokes[0].time > 600) strokes.shift();
+  if(tuning.reduced)return;
+  const sensitivity=2**((tuning.sensitivity-55)/45);
+  dx*=sensitivity;dy*=sensitivity;
   const d = Math.abs(dx) >= Math.abs(dy) ? dx : dy;
   const axis = Math.abs(dx) >= Math.abs(dy) ? 0 : 1;
   if (Math.abs(d) < 2) return;
@@ -204,7 +253,7 @@ function detectShake(dx, dy, now) {
   if (recent.length < 4 || recent.some(s => Math.abs(s.d) < 9)) return;
   const distance = recent.reduce((sum, s) => sum + Math.abs(s.d), 0);
   const strong = distance > 230 && distance / Math.max(1, now - recent[0].time) > 0.72;
-  if (strong || now - shakeAt > 550) {
+  if (fx(strong?14:13) && (strong || now - shakeAt > 550)) {
     shakeAt = now;
     hard = strong;
     if (strong) strokes.length = 0;
@@ -216,7 +265,9 @@ window.react = (mask, drag, wheel) => {
   const now = performance.now();
   active = now;
   wakeAt = -Infinity;
-  dragging = drag;
+  dragging = drag && tuning.toy && fx(10);
+  if(mask&&!fx(mask+6))mask=0;
+  if(wheel&&(tuning.reduced||!fx(wheel<0?11:12)))wheel=0;
   if (mask) { paws = mask; swatAt = now; }
   if (wheel) {
     if (tumble) tumble.scroll(now, wheel);
@@ -233,7 +284,8 @@ window.motion = (dx, dy, velocity, busy) => {
   if (parked) return;
   const now = performance.now();
   const distance = Math.hypot(dx, dy);
-  if (distance && now-active >= 10000 && !dragging && !loading) {
+  busy=busy&&fx(15)&&!tuning.reduced;
+  if (distance && fx(6) && now-active >= tuning.lieTime*1000 && !dragging && !loading) {
     wakeAt = now;
     wakeDistance = 0;
   }
@@ -254,7 +306,7 @@ window.motion = (dx, dy, velocity, busy) => {
 // Somersault keyframes use a local side view centred on x=20.
 function cat(p) {
   // Two passes keep the white border outside the silhouette at every joint.
-  for (const edge of outline ? [3.6, 0] : [0]) {
+  for (const edge of outline ? [strokeWidth*1.5, 0] : [0]) {
     const color = edge ? white : ink;
     if (p.curl) oval(20, 4, p.curl * 16 + edge / 2, p.curl * 16 + edge / 2, color);
     drawTail(p.tail,edge,color);
@@ -282,7 +334,7 @@ function cat(p) {
 }
 
 function transformPose(p, now) {
-  const age = now - shakeAt;
+  const age = elapsed(now,shakeAt);
   let angle = 0;
   if (hard && age < 2550) {
     ctx.translate(0, -11 * Math.sin(Math.PI * ease(age/780)) + 5*p.fall);
@@ -345,7 +397,7 @@ function draw(now) {
     }
   } else {
     groundShadow(10 + 10*Math.abs(p.side) + p.lie*4, 3.6 + Math.abs(p.depth)*2, .18 - p.lift*.022);
-    if (!parked && (dragging || now < toyPreviewUntil)) drawToy(p, now);
+    if (!parked && fx(10) && tuning.toy && (dragging || now < toyPreviewUntil)) drawToy(p, now);
     transformPose(p, now);
     drawKitten(p);
   }
@@ -359,15 +411,15 @@ function draw(now) {
     ctx.fillText("♥",p.head[0]-5,p.head[1]-20+Math.sin(now/145)*2);
     ctx.restore();
   }
-  const age = now - meowAt;
-  if (age < 1250) {
+  const age = elapsed(now,meowAt);
+  if (tuning.bubble && age < 1250) {
     ctx.save();
     ctx.translate(-6 * side, -45 - ease(age / 200) * 3);
     ctx.globalAlpha = 1 - ease((age - 920) / 330);
     const pop = 0.78 + 0.22 * ease(age / 100);
     ctx.scale(pop, pop);
     ctx.beginPath();
-    ctx.roundRect(-27, -11, 54, 21, 9);
+    bubblePath(-27, -11, 54, 21, 9);
     ctx.fillStyle = "#fffefa";
     ctx.strokeStyle = "#181620";
     ctx.lineWidth = 2.5;
@@ -392,25 +444,46 @@ function draw(now) {
   }
   const transitioning = (p.sit > 0 && p.sit < 1) || (p.lie > 0 && p.lie < 1) ||
     (p.sleep > 0 && p.sleep < 1);
-  const fast = loading || now < toyPreviewUntil || age < 1260 || p.idle < 210 || transitioning || now - swatAt < 530 ||
-    !!rolling || p.walk > 0.04 || Math.abs(arc(yaw, aim)) > .01 || now - shakeAt < 2600 ||
+  const fast = loading || now < toyPreviewUntil || age < 1260 || p.idle < 210 || transitioning || elapsed(now,swatAt) < 530 ||
+    !!rolling || p.walk > 0.04 || Math.abs(arc(yaw, aim)) > .01 || elapsed(now,shakeAt) < 2600 ||
     p.stretch>0 || p.waking;
   if (fast) requestDraw();
-  else timer = setTimeout(requestDraw, p.sleep ? 205 : 95);
+  else timer = setTimeout(requestDraw, tuning.performance ? 350 : p.sleep ? 205 : 95);
 }
 
 function requestDraw() {
-  if (popup) return;
+  if (suspended || popup || preview) return;
   clearTimeout(timer);
+  if(tuning.performance && frame==null && performance.now()-lastFrame<23){
+    timer=setTimeout(()=>{ if(!popup&&frame==null)frame=requestAnimationFrame(draw); },20);
+    return;
+  }
   if (frame == null) frame = requestAnimationFrame(draw);
 }
-window.addEventListener("resize", requestDraw);
-draw(performance.now());
+
 function heartbeat() {
+  // A GTK WebView may not have a size until it is mapped. Signal readiness
+  // with a visible Windows/X11 cursor, then confirm the first actual paint.
+  if (window.pointcatDesktop && (!canvas.width || !canvas.height)) {
+    window.__TAURI__.core.invoke("painted", {visible:false}).catch(()=>{});
+    return;
+  }
   if (canvas.width && canvas.height && !ctx.isContextLost?.() &&
-      (document.hidden || performance.now() - lastFrame < 1400)) {
-    window.__TAURI__.core.invoke("painted", {visible: !popup && !parked && !needsPaint && !document.hidden}).catch(() => {});
+      (suspended || document.hidden || performance.now() - lastFrame < 1400)) {
+    const visible = !suspended && !popup && !parked && !needsPaint && !document.hidden;
+    window.__TAURI__.core.invoke("painted", {visible}).catch(() => {});
   }
 }
-heartbeat();
-setInterval(heartbeat, 450);
+if(!preview){
+  window.addEventListener("resize", requestDraw);
+  window.addEventListener("visibilitychange", () => {
+    if (!document.hidden && !popup && !suspended) {
+      cancelDraw();
+      needsPaint = !parked;
+      requestDraw();
+    }
+  });
+  draw(performance.now());
+  heartbeat();
+  setInterval(heartbeat, 450);
+}

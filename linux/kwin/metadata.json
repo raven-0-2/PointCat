@@ -1,0 +1,13 @@
+{
+  "KPlugin": {
+    "Id": "pointcat",
+    "Name": "PointCat",
+    "Description": "Connect PointCat to the Plasma 6 Wayland pointer",
+    "Version": "2.0.0",
+    "Authors": [{"Name": "R4V3N"}],
+    "EnabledByDefault": false
+  },
+  "X-Plasma-API": "javascript",
+  "X-Plasma-MainScript": "code/main.js",
+  "KPackageStructure": "KWin/Script"
+}

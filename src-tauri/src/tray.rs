@@ -1,9 +1,10 @@
-use crate::{audio, report, Shared};
-use serde::{Deserialize, Serialize};
-use std::{fs, io, ptr::null_mut};
+pub use crate::preferences::Settings;
+use crate::preferences::{Ball, BLACK, CORAL, DESIGNS, ORANGE};
+use crate::{audio, report, settings, Shared};
+use std::{io, ptr::null_mut};
 use tauri::{
     menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu},
-    tray::TrayIconBuilder,
+    tray::{MouseButton, TrayIconBuilder, TrayIconEvent},
     Manager, Wry,
 };
 use windows_sys::{
@@ -14,12 +15,9 @@ use windows_sys::{
     },
 };
 
-const BLACK: u32 = 0x101016;
-const ORANGE: u32 = 0xe87828;
 const RUN: PCWSTR = windows_sys::w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
 const NAME: PCWSTR = windows_sys::w!("PointCat");
 const SIZES: [u8; 3] = [75, 100, 140];
-const CORAL: u32 = 0xed7651;
 const PALETTE: [(&str, u32); 6] = [
     ("Black", BLACK),
     ("Gold", 0xffca32),
@@ -28,20 +26,6 @@ const PALETTE: [(&str, u32); 6] = [
     ("Mint", 0x38cea4),
     ("Pink", 0xf06baf),
 ];
-// Indices are saved in settings.json and passed to the canvas.
-const DESIGNS: [&str; 5] = ["Solid", "Bullseye", "Star", "Stripes", "Yarn"];
-
-#[derive(Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
-pub struct Ball {
-    pub color: u32,
-    pub design: u8,
-}
-
-impl Ball {
-    fn valid(self) -> bool {
-        self.color <= 0xffffff && (self.design as usize) < DESIGNS.len()
-    }
-}
 
 struct BallMenu {
     menu: Submenu<Wry>,
@@ -119,42 +103,6 @@ impl BallMenu {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
-#[serde(default)]
-pub struct Settings {
-    pub size: u8,
-    pub color: u32,
-    pub sound: bool,
-    pub outline: bool,
-    pub stripes: bool,
-    pub park_on_edit: bool,
-    pub recording: bool,
-    pub pointer: Ball,
-    pub toy: Ball,
-}
-
-impl Default for Settings {
-    fn default() -> Self {
-        Self {
-            size: 100,
-            color: BLACK,
-            sound: true,
-            outline: true,
-            stripes: false,
-            park_on_edit: true,
-            recording: false,
-            pointer: Ball {
-                color: BLACK,
-                design: 0,
-            },
-            toy: Ball {
-                color: CORAL,
-                design: 4,
-            },
-        }
-    }
-}
-
 fn choose(color: u32) -> Option<u32> {
     // Win32 COLORREF is 0x00BBGGRR, canvas uses 0x00RRGGBB.
     let swap = |c: u32| c.swap_bytes() >> 8;
@@ -180,7 +128,7 @@ fn startup_command() -> io::Result<Vec<u16>> {
         .collect())
 }
 
-fn startup_enabled() -> bool {
+pub fn startup_enabled() -> bool {
     let Ok(command) = startup_command() else {
         return false;
     };
@@ -200,7 +148,7 @@ fn startup_enabled() -> bool {
     result == 0 && command == buf
 }
 
-fn set_startup(enabled: bool) -> io::Result<()> {
+pub fn set_startup(enabled: bool) -> io::Result<()> {
     let status = if enabled {
         let cmd = startup_command()?;
         unsafe {
@@ -216,22 +164,60 @@ fn set_startup(enabled: bool) -> io::Result<()> {
     } else {
         unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN, NAME) }
     };
-    if status == 0 {
+    if status == 0 || (!enabled && status == 2) {
         Ok(())
     } else {
         Err(io::Error::from_raw_os_error(status as i32))
     }
 }
 
+struct Quick {
+    sizes: [CheckMenuItem<Wry>; 3],
+    colors: [CheckMenuItem<Wry>; 3],
+    stripes: CheckMenuItem<Wry>,
+    outline: CheckMenuItem<Wry>,
+    park: CheckMenuItem<Wry>,
+    sound: CheckMenuItem<Wry>,
+    recording: CheckMenuItem<Wry>,
+    startup: CheckMenuItem<Wry>,
+    pointer: BallMenu,
+    toy: BallMenu,
+}
+pub fn refresh(app: &tauri::AppHandle, prefs: Settings) {
+    let Some(q) = app.try_state::<Quick>() else {
+        return;
+    };
+    for (item, size) in q.sizes.iter().zip(SIZES) {
+        let _ = item.set_checked(prefs.size == size);
+    }
+    for (item, selected) in q.colors.iter().zip([
+        prefs.color == BLACK,
+        prefs.color == ORANGE,
+        ![BLACK, ORANGE].contains(&prefs.color),
+    ]) {
+        let _ = item.set_checked(selected);
+    }
+    for (item, selected) in [
+        (&q.sound, prefs.sound),
+        (&q.outline, prefs.outline),
+        (&q.stripes, prefs.stripes),
+        (&q.park, prefs.park_on_edit),
+        (&q.recording, prefs.recording),
+        (&q.startup, startup_enabled()),
+    ] {
+        let _ = item.set_checked(selected);
+    }
+    q.pointer.refresh(prefs.pointer);
+    q.toy.refresh(prefs.toy);
+}
 pub fn install(app: &tauri::App) -> tauri::Result<MenuItem<Wry>> {
-    let path = app.path().app_config_dir()?.join("settings.json");
-    let prefs = fs::read(&path)
-        .ok()
-        .and_then(|b| serde_json::from_slice::<Settings>(&b).ok())
-        .filter(|s| {
-            SIZES.contains(&s.size) && s.color <= 0xffffff && s.pointer.valid() && s.toy.valid()
-        })
-        .unwrap_or_default();
+    let (prefs, first) = settings::load(app.handle());
+    if first {
+        if let Err(e) = settings::save(app.handle(), prefs) {
+            crate::log(e)
+        }
+    }
+    let open = MenuItem::with_id(app, "settings", "Open Settings…", true, None::<&str>)?;
     app.state::<Shared>().lock().unwrap().settings = prefs;
     let toggle = MenuItem::with_id(app, "toggle", "Pause   (Ctrl+Alt+C)", true, None::<&str>)?;
     let check = |id: &str, label: &str, checked| {
@@ -270,6 +256,7 @@ pub fn install(app: &tauri::App) -> tauri::Result<MenuItem<Wry>> {
     let menu = Menu::with_items(
         app,
         &[
+            &open,
             &toggle,
             &sep,
             &park,
@@ -286,17 +273,43 @@ pub fn install(app: &tauri::App) -> tauri::Result<MenuItem<Wry>> {
             &quit,
         ],
     )?;
+    app.manage(Quick {
+        sizes,
+        colors,
+        stripes,
+        outline,
+        park,
+        sound,
+        recording,
+        startup,
+        pointer,
+        toy,
+    });
     TrayIconBuilder::new()
+        .show_menu_on_left_click(false)
+        .on_tray_icon_event(|tray, event| {
+            if matches!(
+                event,
+                TrayIconEvent::DoubleClick {
+                    button: MouseButton::Left,
+                    ..
+                }
+            ) {
+                settings::open(tray.app_handle())
+            }
+        })
         .icon(app.default_window_icon().unwrap().clone())
-        .tooltip(concat!(
-            "PointCat v", env!("CARGO_PKG_VERSION"),
-            " • Developed by R4V3N\nCtrl+Alt+C to pause or resume"
-        ))
+        .tooltip("PointCat • Ctrl+Alt+C to pause or resume")
         .menu(&menu)
         .on_menu_event(move |app, event| {
             let shared = app.state::<Shared>();
+            let q = app.state::<Quick>();
             let mut new = shared.lock().unwrap().settings;
             match event.id.as_ref() {
+                "settings" => {
+                    settings::open(app);
+                    return;
+                }
                 "toggle" => {
                     let mut s = shared.lock().unwrap();
                     s.paused = !s.paused;
@@ -310,7 +323,7 @@ pub fn install(app: &tauri::App) -> tauri::Result<MenuItem<Wry>> {
                 "test" => {
                     if !shared.lock().unwrap().paused {
                         if let Some(win) = app.get_webview_window("cat") {
-                            audio::react(&win, new.sound);
+                            audio::react(&win, new, new.sound);
                         }
                     }
                     return;
@@ -319,7 +332,8 @@ pub fn install(app: &tauri::App) -> tauri::Result<MenuItem<Wry>> {
                     if let Err(e) = set_startup(!startup_enabled()) {
                         report(&format!("Could not update Windows startup.\n{e}"));
                     }
-                    let _ = startup.set_checked(startup_enabled());
+                    refresh(app, new);
+                    settings::sync(app);
                     return;
                 }
                 "small" => new.size = 75,
@@ -333,64 +347,20 @@ pub fn install(app: &tauri::App) -> tauri::Result<MenuItem<Wry>> {
                 "stripes" => new.stripes = !new.stripes,
                 "park" => new.park_on_edit = !new.park_on_edit,
                 "recording" => new.recording = !new.recording,
-                id if id.starts_with("pointer-") => pointer.select(id, &mut new.pointer),
-                id if id.starts_with("toy-") => toy.select(id, &mut new.toy),
+                id if id.starts_with("pointer-") => q.pointer.select(id, &mut new.pointer),
+                id if id.starts_with("toy-") => q.toy.select(id, &mut new.toy),
                 _ => return,
             }
-            shared.lock().unwrap().settings = new;
-            for (item, size) in sizes.iter().zip(SIZES) {
-                let _ = item.set_checked(size == new.size);
+            if let Err(e) = settings::save(app, new) {
+                let old = shared.lock().unwrap().settings;
+                refresh(app, old);
+                report(&format!("Could not save preferences. {e}"));
             }
-            for (item, selected) in colors.iter().zip([
-                new.color == BLACK,
-                new.color == ORANGE,
-                ![BLACK, ORANGE].contains(&new.color),
-            ]) {
-                let _ = item.set_checked(selected);
-            }
-            let _ = sound.set_checked(new.sound);
-            let _ = outline.set_checked(new.outline);
-            let _ = stripes.set_checked(new.stripes);
-            let _ = park.set_checked(new.park_on_edit);
-            let _ = recording.set_checked(new.recording);
-            if let Err(e) = fs::create_dir_all(path.parent().unwrap())
-                .and_then(|_| fs::write(&path, serde_json::to_vec_pretty(&new)?))
-            {
-                report(&format!("Could not save preferences.\n{e}"));
-            }
+            settings::sync(app);
         })
         .build(app)?;
-    Ok(toggle)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn upgrade_and_remember_outline() {
-        let mut prefs: Settings =
-            serde_json::from_str(r#"{"color":35,"size":75,"sound":false}"#).unwrap();
-        assert!(prefs.outline && prefs.color == 35 && prefs.size == 75 && !prefs.sound);
-        prefs.outline = false;
-        assert!(!prefs.stripes);
-        assert!(prefs.park_on_edit && !prefs.recording);
-        prefs.park_on_edit = false;
-        prefs.recording = true;
-        prefs.stripes = true;
-        assert_eq!(prefs.pointer.color, BLACK);
-        assert_eq!(prefs.toy.design, 4);
-        prefs.pointer = Ball {
-            color: 0x001abc,
-            design: 2,
-        };
-        prefs.toy = Ball {
-            color: 0x1c9957,
-            design: 3,
-        };
-        let loaded: Settings =
-            serde_json::from_slice(&serde_json::to_vec(&prefs).unwrap()).unwrap();
-        assert!(!loaded.outline && loaded.stripes);
-        assert!(!loaded.park_on_edit && loaded.recording);
-        assert!(loaded.pointer == prefs.pointer && loaded.toy == prefs.toy);
+    if first || !prefs.studio.minimized || std::env::args().any(|x| x == "--settings") {
+        settings::open(app.handle())
     }
+    Ok(toggle)
 }

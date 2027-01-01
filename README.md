@@ -1,159 +1,170 @@
-![PointCat v1.0.0 for Windows 10 and 11 — a tiny cat that chases your cursor](docs/images/banner.png)
+<h1 align="center">PointCat</h1>
 
 <p align="center">
-  <strong>Developed by R4V3N</strong><br>
-  Windows 10 &amp; 11 x64 &nbsp; · &nbsp; Runs offline &nbsp; · &nbsp; No telemetry
+  <strong>A tiny cat that chases your mouse and steps aside when you type.</strong><br>
+  v2.0.0 &nbsp; · &nbsp; Tauri 2 &nbsp; · &nbsp; Rust &nbsp; · &nbsp; HTML Canvas
 </p>
 
 <p align="center">
-  <a href="https://github.com/raven-0-2/PointCat/releases/download/v1.0.0/PointCat-1.0.0-x64.msi"><img src="docs/images/installer.svg" width="252" alt="Download PointCat v1.0.0 Windows installer (MSI, 5.6 MiB)"></a>
-  &nbsp;
-  <a href="https://github.com/raven-0-2/PointCat/releases/download/v1.0.0/PointCat-1.0.0-x64-portable.zip"><img src="docs/images/portable.svg" width="252" alt="Download PointCat v1.0.0 portable edition (ZIP, 5.8 MiB)"></a>
-</p>
-
-<p align="center">
-  <a href="https://github.com/raven-0-2/PointCat/releases/tag/v1.0.0">Release v1.0.0</a> &nbsp; · &nbsp;
-  <a href="#get-started">Get started</a> &nbsp; · &nbsp;
-  <a href="#customize-pointcat">Customize</a> &nbsp; · &nbsp;
+  <a href="https://github.com/raven-0-2/PointCat/releases"><strong>Download from Releases</strong></a> &nbsp; · &nbsp;
+  <a href="#installation">Installation</a> &nbsp; · &nbsp;
+  <a href="#customization">Customization</a> &nbsp; · &nbsp;
+  <a href="USER_GUIDE.md">User guide</a> &nbsp; · &nbsp;
   <a href="#build-from-source">Build from source</a>
 </p>
 
-Move your mouse slowly and a little cat pads after the ball. Flick across the screen and it breaks into a run. Stop for half a minute and you’ll find it asleep.
-
-**The centre of the ball is where you click.** The transparent overlay lets clicks pass through to your apps and leaves keyboard focus where it belongs.
-
 <p align="center">
-  <img src="docs/images/pointcat.gif" width="560" alt="A black cat with yellow eyes follows the pointer ball, turns around and breaks into a run">
+  <img src="docs/images/pointcat.gif" width="560" alt="A black cat with yellow eyes turns, walks and runs after the pointer ball">
 </p>
 
-> Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>C</kbd> to pause PointCat and restore the Windows cursor. Press the same keys again to resume.
+Move slowly and the cat pads along behind you. Flick the mouse and it breaks into a run. Click a text field and the cat walks to a corner. When you finish typing and click outside, it runs back to the ball.
 
-## Get started
+**Click at the centre of the ball.** The cat lets clicks pass through to the app underneath. On macOS and Wayland, use the visible system pointer.
 
-You’ll need **Windows 10 or 11 x64** and the **Microsoft Edge WebView2 Runtime**. If the runtime is missing, install the x64 Evergreen Standalone Installer from [Microsoft](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) first.
+> **Pause or resume** with <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>C</kbd> on Windows and Linux, or <kbd>Control</kbd> + <kbd>Option</kbd> + <kbd>C</kbd> on macOS. You can also switch **Enable PointCat** on the Dashboard.
 
-| Choose one | How to run it |
-| --- | --- |
-| [Windows installer](https://github.com/raven-0-2/PointCat/releases/download/v1.0.0/PointCat-1.0.0-x64.msi) | Open the MSI, then launch **PointCat** from Start. It installs for your Windows account. |
-| [Portable ZIP](https://github.com/raven-0-2/PointCat/releases/download/v1.0.0/PointCat-1.0.0-x64-portable.zip) | Extract the entire ZIP and run `pointcat.exe`. Keep `WebView2Loader.dll` beside it. |
+## Installation
 
-Quit any running copy first. If you installed an earlier test build using an MSI, uninstall it from **Settings → Apps** before installing v1.0.0. The executable and installer are unsigned, so Windows may show an unknown-publisher prompt.
+Open [GitHub Releases](https://github.com/raven-0-2/PointCat/releases) and look under **Assets** for your platform. Quit any running copy before upgrading.
 
-Once PointCat starts, **right-click the cat icon in the Windows notification area** to open settings. If the icon is hidden, open the **^** menu by the clock. Choose **Quit PointCat** to exit.
+| Desktop | Choose this file for v2.0.0 | Support |
+| --- | --- | --- |
+| [Windows 10 or 11](#windows) · x64 | `PointCat-2.0.0-x64.msi` or `PointCat-2.0.0-x64-portable.zip` | Tested on Windows. Includes cursor replacement and recovery. |
+| [Ubuntu 24.04](#linux) · x86-64 | `PointCat-2.0.0-linux-amd64.deb` or `PointCat-2.0.0-linux-x86_64.AppImage` | Tested on a virtual X11 desktop with a compositor. |
+| [GNOME or KDE Plasma 6](#wayland) · Wayland | Linux app plus the matching integration below | Experimental. Requires XWayland. |
+| [macOS 12 or later](#macos) · Apple Silicon or Intel | `PointCat-2.0.0-macOS-source.zip` | Source kit only. Both targets passed Rust checks. A native build and desktop test are still pending. |
+
+### Windows
+
+Install the **MSI** and open **PointCat** from Start. For the **portable ZIP**, extract the whole archive and run `pointcat.exe`. Keep `WebView2Loader.dll` next to it.
+
+PointCat needs the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/). The Windows app and installer are unsigned, so Windows may show an unknown-publisher prompt.
+
+Double-click the cat in the notification area to open Settings. Closing Settings leaves the cat running. Right-click the tray icon and select **Quit PointCat** to exit.
+
+### Linux
+
+On Ubuntu, open a terminal in the download folder.
+
+```sh
+sudo apt install ./PointCat-2.0.0-linux-amd64.deb
+pointcat --settings
+```
+
+<details>
+<summary><strong>Run the AppImage instead</strong></summary>
+
+The AppImage uses your system's GTK 3, WebKitGTK 4.1, AT-SPI 2, Ayatana AppIndicator, X11 libraries and PulseAudio utilities.
+
+```sh
+chmod +x PointCat-2.0.0-linux-x86_64.AppImage
+./PointCat-2.0.0-linux-x86_64.AppImage --settings
+```
+
+If FUSE is unavailable, insert `--appimage-extract-and-run` before `--settings`. Run the command again to reopen Settings if your desktop hides tray icons.
+
+</details>
+
+### Wayland
+
+Install the Linux app first. Use the [Wayland setup guide](USER_GUIDE.md#wayland) for the DEB package. For the AppImage, install the matching add-on from Releases.
+
+- **GNOME** — Install `PointCat-2.0.0-gnome.zip` with GNOME Extensions. The extension forwards movement, button state and scroll events available to the shell.
+- **KDE Plasma 6** — Import `PointCat-2.0.0-kwin.kwinscript` under **Window Management → KWin Scripts**. It forwards movement only. Click, drag and scroll reactions are unavailable.
+
+The integration supplies the pause shortcut and keeps the system pointer visible. The event handling was tested on a simulated desktop. Live GNOME and Plasma testing is pending.
+
+### macOS
+
+On a Mac with [Rust](https://rustup.rs/) and Xcode Command Line Tools installed, extract the source kit and run these commands from its folder.
+
+```sh
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+bash build-macos.command
+```
+
+The script builds a universal app and creates a locally signed DMG in `dist/`. Use `bash build-macos.command --native` for only the current Mac. See the [macOS guide](USER_GUIDE.md#macos) for permissions and installation.
 
 ## Things to try
 
-![Four screenshots from the PointCat canvas showing a paw swat, a yarn drag, a tucked somersault and the MEOW! bubble](docs/images/reactions.png)
+![PointCat swatting the ball, pulling yarn, rolling into a somersault and meowing](docs/images/reactions.png)
 
-| Try this | Watch the cat |
+| Try this | What the cat does |
 | --- | --- |
-| Move, turn or speed up | It faces the direction of travel, plants its paws as it walks and bounds after a fast-moving ball. |
-| Click left, right or middle | It swats with the left paw, right paw or both paws. |
-| Hold the left button and drag | A second ball rolls along on a cord behind the cat. |
-| Scroll down or up | It tucks into a forward or backward somersault. Keep scrolling to control the speed. Stop and it finishes the turn on its paws. |
-| Shake gently | It wobbles, turns and shows a little heart. |
-| Shake hard | It spins, tumbles and gets back up. |
-| Change the Windows volume or mute setting | A **MEOW!** bubble appears. The synthesized meow respects the Sound switch, output level and mute state. |
-| Hover over a Windows loading cursor | It chases its tail while Windows shows the wait or working pointer. |
+| Click left, right or middle | Swats with the left paw, right paw or both. |
+| Hold the left button and drag | Pulls a second ball on a string. |
+| Scroll down or up | Tucks into a forward or backward roll. Keep scrolling to stay curled up. |
+| Shake the mouse | Wobbles with a gentle shake or spins and tumbles with a fast one. |
+| Leave the mouse still | Sits after 3 seconds, lies down after 10 and falls asleep after 30. Move to wake it. |
+| Change the volume | Shows a **MEOW!** bubble and plays an optional meow. |
 
-### Leave the mouse still
+On Windows, the cat also chases its tail when the pointer changes to a busy cursor. You can turn on **Mew on notifications** or [OBS recording mode](USER_GUIDE.md#typing-and-recording-on-windows).
 
-![Four screenshots of an orange tabby sitting, stretching, lying down and sleeping beside a star-patterned ball](docs/images/idle.png)
+## Customization
 
-The cat sits after **3 seconds**, stretches around **6 seconds**, lies down after **10 seconds** and sleeps after **30 seconds**. Nudge the mouse for a sleepy stretch or move farther to get straight back to walking.
+Open **Settings → Appearance** and try an orange coat with dark stripes. The preview shows your changes as you make them. Its play and pause buttons control the preview independently of the desktop cat.
 
-### Click into a text box
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="screenshots/dark.png">
+  <img src="screenshots/light.png" alt="PointCat Appearance settings with a live cat preview, coat and eye colours, tabby stripes and outline controls" width="920">
+</picture>
 
-With **Move aside in text boxes** enabled, the cat walks to the lower-right corner of the active window’s monitor, clear of the taskbar. Your ball stays at the mouse so you can place the caret and select text. Click outside or close the field and the cat runs back, chasing the ball even if you move it.
-
-This setting starts on. Some custom editors don’t expose their editing state or field boundaries to Windows. In those apps, the cat may stay beside the pointer or wait for focus to change before returning.
-
-## Customize PointCat
-
-Open the tray menu to change any of these settings. PointCat remembers your choices between sessions.
-
-| Menu | Options |
+| Settings page | What you can change |
 | --- | --- |
-| **Size** | Small (75%), Normal (100%) or Large (140%) |
-| **Colour** | Black, Orange or a custom colour. Enable **Stripes** for a tabby coat with markings that adapt to the base colour. |
-| **White outline** | Toggle the cat’s border. The pointer ball keeps its contrasting rim. |
-| **Pointer ball** | Choose the colour and pattern of the click target. The default is solid black. |
-| **Drag ball** | Style the trailing toy separately. The default is coral yarn. Changes briefly preview the toy. |
-| **Sound** | Switch meows on or off. Choose **Test meow** to hear a sample. |
-| **Move aside in text boxes** | Let the cat walk to the corner when you type. |
-| **Recording mode (OBS)** | Supply a ball image to recorders that capture the Windows cursor separately. |
-| **Start with Windows** | Launch at sign-in. Off by default. |
+| **Appearance** | Coat, eyes, tabby stripe colour, size, outline colour and thickness. |
+| **Pointer & balls** | Give the pointer and drag toy different colours, sizes and designs. Choose Solid, Bullseye, Star, Stripes or Yarn. |
+| **Movement** | Walking and running speeds, following distance, smoothness and turning. |
+| **Position & typing** | Pick a resting corner. Set separate speeds for leaving and returning, and choose a walk or run for each trip. |
+| **Animations** | Preview 17 reactions, switch them on or off, and adjust idle timers and shake sensitivity. |
+| **Sound** | Test the meow, adjust its volume and choose when the bubble appears. |
+| **General** | Choose a theme, start at login, reduce motion or export and import settings as JSON. |
 
-Both balls offer **Solid**, **Bullseye**, **Star**, **Stripes** and **Yarn** designs. Pick Black, Gold, Coral, Sky blue, Mint, Pink or a custom colour.
+<details>
+<summary><strong>More screenshots</strong> · Pointer and drag balls, Linux desktop, About</summary>
 
-## Windows panels and screen recording
+![Independent pointer ball and drag toy settings](screenshots/balls.png)
 
-- **Multiple monitors.** PointCat follows the pointer across screens and adapts to different display scales. The screen edge can crop the cat while the click point stays aligned.
-- **Start, notifications and Quick Settings.** On panels that cover the desktop overlay, a compact animated cat follows the ball using a temporary Windows cursor shape. This works with standard arrow, hand, text and crosshair cursors.
-- **OBS.** Try Display Capture with cursor capture enabled. If an extra arrow appears, enable **Recording mode (OBS)** in PointCat. If the arrow persists, disable **Capture Cursor** in the OBS source properties. This can also remove the compact cat from recordings of Windows panels.
-- **Screen snips and games.** Capture tools can freeze the desktop or omit the pointer. Private app cursors, exclusive full-screen games and secure desktops can also affect visibility.
+![PointCat following the pointer outside Settings on an Ubuntu X11 test desktop](screenshots/linux.png)
+
+![General preferences and About PointCat](screenshots/about.png)
+
+</details>
 
 ## Privacy and cursor recovery
 
-PointCat runs locally with no account, analytics, network service or telemetry. The artwork and synthesized meow are bundled with the app. PointCat uses mouse-only Windows Raw Input and registers one emergency shortcut. It doesn’t record keystrokes, read text field contents, save pointer history or capture your screen or microphone.
+PointCat runs offline. It has no telemetry, update client or online account. The artwork and synthesized meow are bundled with the app. Typing detection checks whether a field is editable. PointCat does not record keystrokes, read typed text or save pointer history.
 
-A separate watchdog must be running before PointCat hides the system cursor. It restores the cursor on pause, exit, lock, display-off, suspend or a missed 1.2-second heartbeat. The timer resets on wake. If the watchdog exits, PointCat restores the cursor before attempting up to three restarts per minute.
+On Windows and supported X11 sessions, a separate watchdog helps restore the system pointer if PointCat stops responding. Windows also restores it on lock, sleep or display power-off. macOS and Wayland keep the system pointer visible.
 
-<details>
-<summary><strong>Restore the cursor manually</strong></summary>
+**If the Windows pointer is missing**, press **Ctrl + Alt + C**. If necessary, quit PointCat and run the following command from the folder containing the executable.
 
-Try **Ctrl + Alt + C** first. If the pointer is still missing, close all PointCat copies. For an installed copy, press **Win + R**, enter the following command and press Enter.
-
-```text
-"%LOCALAPPDATA%\Programs\PointCat\pointcat.exe" --restore-cursor
+```powershell
+.\pointcat.exe --restore-cursor
 ```
 
-For a portable copy, open PowerShell in the extracted folder and run `./pointcat.exe --restore-cursor`.
-
-The temporary cursor shapes can affect other apps using the same Windows cursor role. PointCat keeps a copy of the original shape and leaves saved cursor files unchanged. Emergency recovery reloads the saved Windows scheme, which may reset another cursor utility’s temporary changes. Automatic recovery can fail if both processes are forcibly terminated at once.
-
-</details>
-
-<details>
-<summary><strong>Settings, diagnostic logs and uninstalling</strong></summary>
-
-- Preferences live in `%APPDATA%\local.pointcat.desktop\settings.json`. Close PointCat and rename that file to reset your preferences.
-- Local logs live in `%LOCALAPPDATA%\PointCat\logs\app.log` and `watchdog.log`. Compare their UTC timestamps for lock, unlock, power events, exit codes and recovery attempts. Logs rotate on launch above 1 MiB.
-- Before removing or moving PointCat, turn off **Start with Windows** if enabled and quit the app. Uninstall the MSI through **Settings → Apps**, or delete the extracted portable folder.
-
-</details>
+See [cursor recovery](USER_GUIDE.md#windows-safety-and-privacy) and [diagnostic logs](USER_GUIDE.md#windows-session-diagnostics) for details.
 
 ## Build from source
 
-PointCat uses **Tauri v2**, **Rust**, **Windows APIs** and **HTML Canvas**. JavaScript draws the cat from vector shapes and animated joints.
+PointCat uses **Tauri 2** and **Rust** for the desktop app. The cat is drawn in code with vector shapes and animated on an **HTML canvas**. The frontend runs directly from `ui/` without a JavaScript bundler.
 
-On Windows x64, install the Windows SDK, WebView2, PowerShell and Rustup. The commands below use Scoop for the MinGW compiler. You can also use a compatible 64-bit GCC already on your PATH. Node.js is only needed for the animation tests.
+| Platform | Build and test instructions |
+| --- | --- |
+| Windows | [Rust GNU toolchain, WebView2, tests and MSI packaging](USER_GUIDE.md#windows-build-and-tests) |
+| Linux | [Ubuntu dependencies, virtual desktop tests, DEB and AppImage packaging](USER_GUIDE.md#linux-build-and-tests) |
+| macOS | [Intel, Apple Silicon and universal builds](USER_GUIDE.md#macos) |
 
-<details>
-<summary><strong>Set up, test and package</strong></summary>
+With Node.js installed, run `node tools/test-motion.cjs` from the repository root to test the animation logic.
 
-Run these commands from the repository root. The initial dependency download requires an internet connection.
+## Report a problem
 
-```powershell
-rustup toolchain install stable-x86_64-pc-windows-gnu
-rustup override set stable-x86_64-pc-windows-gnu
-scoop install mingw-winlibs
-cargo fetch --locked --manifest-path src-tauri/Cargo.toml --target x86_64-pc-windows-gnu
-```
-
-Once dependencies are cached, close any running copy of the build you intend to replace.
-
-```powershell
-.\build.ps1 -Test
-node tools/test-motion.cjs
-.\build.ps1 -Release
-.\package.ps1 -SkipBuild
-```
-
-The executable and WebView2 loader appear in `src-tauri\target\release`. The packaging script uses the Windows Installer COM API and MakeCab to create an MSI and portable ZIP in `dist`. Run `.\build.ps1` without switches for a debug build.
-
-</details>
+[Open a GitHub issue](https://github.com/raven-0-2/PointCat/issues) with your PointCat version, operating system, what you did and what happened. On Linux, include your desktop and whether you use X11 or Wayland. For pointer alignment problems, include the number of displays and their scale settings.
 
 ---
 
-<p align="center"><strong>Developed by R4V3N</strong> &nbsp; · &nbsp; <a href="https://github.com/raven-0-2/PointCat/issues">Report a bug or suggest a feature</a></p>
+<p align="center">
+  Developed by <strong>R4V3N</strong><br>
+  <a href="https://github.com/raven-0-2">GitHub</a> &nbsp; · &nbsp;
+  <a href="https://www.linkedin.com/in/redowan-i-sarker/">LinkedIn</a> &nbsp; · &nbsp;
+  <a href="https://www.facebook.com/redowan.i.sarker/">Facebook</a>
+</p>

@@ -43,7 +43,7 @@ function drawRollPose(stage, radians) {
   ctx.save();
   if (stage === 3) {
     ctx.translate(20, 4);
-    if (outline) oval(0,0,17.8,17.8,white);
+    if (outline) oval(0,0,16+strokeWidth*.75,16+strokeWidth*.75,white);
     ctx.beginPath();
     ctx.arc(0,0,16,0,tau);
     ctx.clip();

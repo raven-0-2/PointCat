@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PointCat Settings</title>
+<link rel="stylesheet" href="settings.css">
+<script defer src="poses.js"></script>
+<script defer src="roll.js"></script>
+<script defer src="balls.js"></script>
+<script defer src="kitten.js"></script>
+<script defer src="cat.js"></script>
+<script defer src="settings.js"></script>
+</head><body>
+<div id="pointcat" aria-label="PointCat settings">
+  <div class="pc-window">
+    <aside>
+      <div class="pc-brand"><svg viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#ff9860"/><path d="M6 24L8 9Q9 7 16 14Q20 13 24 14Q31 7 32 9L34 24Q34 34 20 34T6 24" fill="#201e27"/><g fill="#ffdc56"><ellipse cx="14" cy="23" rx="2.1" ry="3"/><ellipse cx="26" cy="23" rx="2.1" ry="3"/></g></svg><strong>PointCat</strong><button class="pc-fold" aria-label="Collapse sidebar"></button></div>
+      <nav aria-label="Settings pages"></nav>
+      <div class="pc-foot">
+        <div class="pc-themes" aria-label="Window theme"></div>
+        <button class="pc-credit" data-page="General">Developed by <strong>R4V3N</strong></button>
+      </div>
+    </aside>
+    <div class="pc-main">
+      <div class="pc-bar">
+        <button class="pc-status" data-tooltip="Pause or resume PointCat"></button>
+        <div class="pc-keys">Ctrl + Alt + C</div>
+        <div class="pc-chrome">
+          <button id="min" aria-label="Minimize" title="Minimize"><svg viewBox="0 0 12 12"><path d="M1 6h10"/></svg></button>
+          <button id="max" aria-label="Maximize or restore" title="Maximize or restore"><svg viewBox="0 0 12 12"><rect x="1.5" y="1.5" width="9" height="9" rx="1.1"/></svg></button>
+          <button id="close" aria-label="Close settings" title="Close settings"><svg viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11"/></svg></button>
+        </div>
+      </div>
+      <div class="pc-content">
+        <div class="pc-heading"><h1>Appearance</h1><div class="pc-action"></div></div>
+        <div class="pc-scene" aria-label="Animated cat playground">
+          <canvas data-preview aria-label="Preview of your cat following a ball in a landscape"></canvas>
+          <span class="pc-tag"><i></i>Live preview</span>
+          <div class="pc-poses"></div>
+          <button class="pc-pause" aria-label="Pause preview"></button>
+        </div>
+        <div class="pc-options"></div>
+        <div class="pc-mobile-credit">Developed by <strong>R4V3N</strong></div>
+      </div>
+    </div>
+  </div>
+</div>
+<output id="message" role="status" hidden></output>
+<dialog id="confirm"><form method="dialog"><h2>Reset all settings?</h2>
+<p>This restores the default cat, animations and preferences and turns off Start with Windows.</p>
+<div><button value="cancel">Cancel</button><button value="reset">Reset all</button></div>
+</form></dialog></body></html>

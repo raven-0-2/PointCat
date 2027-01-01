@@ -1,7 +1,9 @@
 use crate::{
     guard::Watchdog,
     journey::{Journey, Mode},
-    session, Shared,
+    session,
+    settings::{Corner, Gait, Studio},
+    Shared,
 };
 use std::{
     io,
@@ -9,6 +11,7 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
+use tauri::Manager;
 use windows_sys::Win32::{
     Foundation::{CloseHandle, HWND, POINT, RECT},
     Graphics::Gdi::{
@@ -127,6 +130,9 @@ impl Host {
     }
 }
 
+pub fn shell_window(window: HWND) -> bool {
+    Host::default().matches(window)
+}
 fn contains(rect: RECT, p: POINT) -> bool {
     (rect.left..rect.right).contains(&p.x) && (rect.top..rect.bottom).contains(&p.y)
 }
@@ -173,15 +179,28 @@ impl Stacking {
     }
 }
 
-fn corner(work: RECT, dpi: u32, size: u8) -> POINT {
+fn corner(work: RECT, dpi: u32, size: u8, studio: Studio) -> POINT {
     let inset = |amount: i32| (amount * dpi as i32 * i32::from(size) + 4800) / 9600;
+    let margin = (i32::from(studio.margin) * dpi as i32 + 48) / 96;
+    let left = matches!(studio.corner, Corner::TopLeft | Corner::BottomLeft);
+    let top = matches!(studio.corner, Corner::TopLeft | Corner::TopRight);
+    let x = if left {
+        work.left + inset(48) + margin
+    } else {
+        work.right - inset(48) - margin
+    };
+    let y = if top {
+        work.top + inset(54) + margin
+    } else {
+        work.bottom - inset(16) - margin
+    };
     POINT {
-        x: (work.right - inset(48)).max(work.left),
-        y: (work.bottom - inset(16)).max(work.top),
+        x: x.clamp(work.left, work.right.max(work.left + 1) - 1),
+        y: y.clamp(work.top, work.bottom.max(work.top + 1) - 1),
     }
 }
 
-fn parked_point(foreground: HWND, size: u8) -> Option<POINT> {
+fn parked_point(foreground: HWND, size: u8, studio: Studio) -> Option<POINT> {
     unsafe {
         let monitor = MonitorFromWindow(foreground, MONITOR_DEFAULTTONEAREST);
         let mut info = MONITORINFO {
@@ -194,7 +213,7 @@ fn parked_point(foreground: HWND, size: u8) -> Option<POINT> {
         {
             return None;
         }
-        Some(corner(info.rcWork, dx, size))
+        Some(corner(info.rcWork, dx, size, studio))
     }
 }
 
@@ -254,6 +273,55 @@ fn busy() -> bool {
     }
 }
 
+// Windows can restore an already focused editor behind Settings. Ignore
+// that field until it receives a real click or focus moves to a new field.
+// The background accessibility worker may take a few polls to report it.
+#[derive(Default)]
+struct Typing {
+    last_settings: Option<Instant>,
+    dismissed: Option<(isize, Option<[i32; 4]>)>,
+}
+
+impl Typing {
+    fn park(
+        &mut self,
+        settings_focused: bool,
+        editor: Option<crate::focus::Editor>,
+        click: bool,
+        p: POINT,
+        now: Instant,
+    ) -> bool {
+        if settings_focused {
+            self.last_settings = Some(now);
+            self.dismissed = None;
+            return false;
+        }
+        let inherited = self
+            .last_settings
+            .is_some_and(|t| now.duration_since(t) < Duration::from_millis(750));
+        if click || editor.is_some() || !inherited {
+            self.last_settings = None;
+        }
+        let Some(field) = editor else {
+            self.dismissed = None;
+            return false;
+        };
+        let key = (field.owner, field.bounds);
+        if click {
+            let outside = field.bounds.is_some_and(|[left, top, right, bottom]| {
+                !(left..right).contains(&p.x) || !(top..bottom).contains(&p.y)
+            });
+            self.dismissed = outside.then_some(key);
+        } else if inherited {
+            self.dismissed = Some(key);
+        }
+        if self.dismissed != Some(key) {
+            self.dismissed = None;
+        }
+        self.dismissed.is_none()
+    }
+}
+
 pub fn track(
     id: isize,
     state: Shared,
@@ -293,7 +361,7 @@ pub fn track(
     let mut mode = Mode::Follow;
     let mut tick = start;
     let mut scale = 1.;
-    let mut dismissed = None;
+    let mut typing = Typing::default();
     let mut keep_marker = false;
     let mut popup_frame = start;
     let mut last_dpi = 96;
@@ -312,7 +380,17 @@ pub fn track(
             let mut s = state.lock().unwrap();
             s.paused = !s.paused;
         }
-        let (pause, painted, visible_frame, settings, art, marker, ball_art, editing) = {
+        let (
+            pause,
+            painted,
+            visible_frame,
+            settings,
+            art,
+            marker,
+            ball_art,
+            editing,
+            settings_hwnd,
+        ) = {
             let s = state.lock().unwrap();
             if s.quitting {
                 return Ok(());
@@ -326,11 +404,13 @@ pub fn track(
                 s.marker_art.clone(),
                 s.ball_art.clone(),
                 s.editing,
+                s.settings_hwnd,
             )
         };
         let status = session::snapshot();
         if paused != pause {
             paused = pause;
+            crate::settings::sync(window.app_handle());
             let _ = toggle.set_text(if paused {
                 "Resume   (Ctrl+Alt+C)"
             } else {
@@ -358,12 +438,15 @@ pub fn track(
         }
         let healthy = painted.is_some_and(|t| t >= start && t.elapsed() < Duration::from_secs(2));
         let mut p = POINT::default();
-        if !inactive && !pause && healthy && unsafe { GetCursorPos(&mut p) } != 0 {
+        let tracking = !inactive && !pause && healthy && unsafe { GetCursorPos(&mut p) } != 0;
+        // The Settings playground renders separately. Moving over that WebView
+        // must never park the watchdog, hide the overlay or reset the journey.
+        if tracking {
             let now = Instant::now();
             if shown.is_none() {
                 stacking = Stacking::default();
                 journey = Journey::at(p);
-                dismissed = None;
+                typing = Typing::default();
                 mode = Mode::Follow;
                 keep_marker = false;
                 tick = now;
@@ -373,36 +456,25 @@ pub fn track(
             let fg = unsafe { GetForegroundWindow() };
             let editor = editing.filter(|field| {
                 settings.park_on_edit
+                    && field.owner != settings_hwnd
                     && field.owner == fg as isize
                     && field.when.elapsed() < Duration::from_millis(750)
                     && !(stacking.shell && stacking.foreground.matches(fg))
             });
             let click = input.is_some_and(|(mask, _, _)| mask & 1 != 0);
-            let dock = editor
-                .filter(|field| {
-                    if let Some(bounds) = field.bounds {
-                        let key = (field.owner, bounds);
-                        if click {
-                            let [left, top, right, bottom] = bounds;
-                            let inside =
-                                (left..right).contains(&p.x) && (top..bottom).contains(&p.y);
-                            dismissed = (!inside).then_some(key);
-                        }
-                        return dismissed != Some(key);
-                    }
-                    true
-                })
-                .and_then(|_| parked_point(fg, settings.size));
-            if editor.is_none() {
-                dismissed = None;
-            }
+            let settings_focused = settings_hwnd != 0 && fg as isize == settings_hwnd;
+            let dock = if typing.park(settings_focused, editor, click, p, now) {
+                parked_point(fg, settings.size, settings.studio)
+            } else {
+                None
+            };
             let recording = settings.recording;
             #[cfg(debug_assertions)]
             let (recording, dock) = if probe {
                 let second = probe_start.elapsed().as_secs();
                 stacking.fallback = (4..6).contains(&second);
                 let dock = if (6..11).contains(&second) {
-                    parked_point(fg, settings.size)
+                    parked_point(fg, settings.size, settings.studio)
                 } else {
                     None
                 };
@@ -410,6 +482,7 @@ pub fn track(
             } else {
                 (recording, dock)
             };
+            journey.preferences = settings.studio;
             let pose = journey.advance(p, dock, scale, (now - tick).as_secs_f64());
             tick = now;
             let detached = pose.mode != Mode::Follow;
@@ -463,17 +536,9 @@ pub fn track(
             last_dpi = dpi;
             scale = dpi as f64 / 96. * f64::from(settings.size) / 100.;
             if applied != Some(settings) {
-                let _ = window.eval(format!(
-                    "window.configureCat?.({}, {}, {}, {}, {}, {}, {}, {})",
-                    settings.size,
-                    settings.color,
-                    settings.outline,
-                    settings.pointer.color,
-                    settings.pointer.design,
-                    settings.toy.color,
-                    settings.toy.design,
-                    settings.stripes
-                ));
+                window
+                    .eval(settings.canvas_config().map_err(io::Error::other)?)
+                    .map_err(io::Error::other)?;
                 applied = Some(settings);
             }
             if detached {
@@ -501,9 +566,14 @@ pub fn track(
                     crate::log(format!("probe independent ball visible={visible}"));
                 }
                 if mode.traveling() {
-                    let run = mode == Mode::Run;
+                    let returning = mode == Mode::Returning;
+                    let run = if returning {
+                        settings.studio.back
+                    } else {
+                        settings.studio.out
+                    } == Gait::Run;
                     let _ = window.eval(format!(
-                        "window.trip?.({:.5},{run},{:.5})",
+                        "window.trip?.({:.5},{run},{:.5},{returning})",
                         pose.heading, pose.blend
                     ));
                 }
@@ -527,7 +597,9 @@ pub fn track(
             let is_busy = !popup && busy();
             if change
                 || loading != is_busy
-                || (moving && sampled.elapsed() >= Duration::from_millis(16))
+                || (moving
+                    && sampled.elapsed()
+                        >= Duration::from_millis(if settings.studio.performance { 28 } else { 16 }))
             {
                 let (x, y) = last.unwrap_or((p.x, p.y));
                 let dx = (p.x - x) as f64 * 96.0 / dpi as f64;
@@ -549,7 +621,16 @@ pub fn track(
                 #[cfg(debug_assertions)]
                 let active = active || probe;
                 if change
-                    || popup_frame.elapsed() >= Duration::from_millis(if active { 46 } else { 220 })
+                    || popup_frame.elapsed()
+                        >= Duration::from_millis(if active {
+                            if settings.studio.performance {
+                                74
+                            } else {
+                                46
+                            }
+                        } else {
+                            220
+                        })
                 {
                     #[cfg(debug_assertions)]
                     if probe {
@@ -583,18 +664,25 @@ pub fn track(
             ball.hide();
             ball_point = None;
             mouse.poll(None, 96);
-            if shown.is_some() {
-                let _ = window.eval("window.react?.(0,false,0)");
-            }
             last = None;
             if shown.take().is_some() {
+                if !pause && !inactive && !healthy {
+                    crate::log("overlay paint timed out, waiting for a fresh frame");
+                }
+                let _ = window.eval("window.suspendOverlay?.()");
                 unsafe { ShowWindowAsync(hwnd, SW_HIDE) };
             }
         }
         let delay = if shown.is_none() {
             40
         } else if moved.elapsed() > Duration::from_millis(300) {
-            24
+            if settings.studio.performance {
+                36
+            } else {
+                24
+            }
+        } else if settings.studio.performance {
+            12
         } else {
             7
         };
@@ -605,6 +693,34 @@ pub fn track(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn restoring_a_text_field_after_settings_is_not_a_click() {
+        let mut t = Typing::default();
+        let now = Instant::now();
+        let p = POINT { x: 42, y: 50 };
+        let mut field = crate::focus::Editor {
+            owner: 1,
+            bounds: Some([32, 24, 68, 58]),
+            when: now,
+        };
+        let later = now + Duration::from_millis(350);
+        assert!(!t.park(true, Some(field), true, p, now));
+        assert!(!t.park(false, None, false, p, now));
+        assert!(!t.park(false, Some(field), false, p, later));
+        assert!(!t.park(false, Some(field), false, p, later + Duration::from_secs(3)));
+        assert!(t.park(false, Some(field), true, p, later));
+        assert!(!t.park(false, Some(field), true, POINT::default(), later));
+        assert!(!t.park(false, Some(field), false, p, later));
+        field.bounds = Some([0, 0, 40, 80]);
+        assert!(t.park(false, Some(field), false, p, later));
+        field.bounds = None;
+        assert!(!t.park(true, None, false, p, now));
+        assert!(!t.park(false, Some(field), false, p, later));
+        assert!(t.park(false, Some(field), true, p, later));
+        assert!(!t.park(true, None, false, p, now));
+        assert!(t.park(false, Some(field), false, p, now + Duration::from_secs(1)));
+    }
+
     #[test]
     fn windows_shell_is_recognized_without_a_z_order_match() {
         for host in [
@@ -620,6 +736,49 @@ mod tests {
         assert!(!shell_host("NotShellHost.exe"));
     }
 
+    #[test]
+    fn corners_follow_work_area_with_margin() {
+        let r = RECT {
+            left: -1280,
+            top: 50,
+            right: 0,
+            bottom: 900,
+        };
+        for c in [
+            Corner::TopLeft,
+            Corner::TopRight,
+            Corner::BottomLeft,
+            Corner::BottomRight,
+        ] {
+            let p = corner(
+                r,
+                144,
+                100,
+                Studio {
+                    corner: c,
+                    margin: 20,
+                    ..Default::default()
+                },
+            );
+            assert!(contains(r, p));
+            assert_eq!(
+                p.x,
+                if matches!(c, Corner::TopLeft | Corner::BottomLeft) {
+                    -1178
+                } else {
+                    -102
+                }
+            );
+            assert_eq!(
+                p.y,
+                if matches!(c, Corner::TopLeft | Corner::TopRight) {
+                    161
+                } else {
+                    846
+                }
+            );
+        }
+    }
     #[test]
     fn park_within_work_area_at_any_size() {
         for work in [
@@ -638,7 +797,7 @@ mod tests {
         ] {
             for dpi in [96, 120, 144, 192, 288] {
                 for size in [75, 100, 140] {
-                    let position = corner(work, dpi, size);
+                    let position = corner(work, dpi, size, Studio::default());
                     assert!(contains(work, position));
                     assert_eq!(
                         position.x,
