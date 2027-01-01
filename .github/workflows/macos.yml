@@ -1,0 +1,51 @@
+name: Build macOS DMG
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  universal:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build for Apple Silicon and Intel
+        run: |
+          rustup default stable
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          bash build-macos.command
+      - name: Check the disk image and both architectures
+        run: |
+          set -euo pipefail
+          image=(dist/PointCat-*-macOS.dmg)
+          test "${#image[@]}" = 1
+          mount="$RUNNER_TEMP/PointCatDisk"
+          hdiutil attach -nobrowse -readonly -mountpoint "$mount" "${image[0]}"
+          trap 'hdiutil detach "$mount"' EXIT
+          app="$mount/PointCat.app"
+          test "$(readlink "$mount/Applications")" = /Applications
+          codesign --verify --strict --all-architectures --verbose=2 "$app"
+          lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/pointcat"
+          lipo -archs "$app/Contents/MacOS/pointcat"
+          ditto "$app" "$RUNNER_TEMP/PointCat.app"
+          shasum -a 256 "${image[0]}"
+      - name: Save the disk image
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: PointCat-macOS
+          path: dist/PointCat-*-macOS.dmg
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+      - name: Launch the installed app and check its windows
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/PointCat.app/Contents/MacOS/pointcat" --settings &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          swift tools/check-macos.swift "$pid"
