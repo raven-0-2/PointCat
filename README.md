@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/raven-0-2/PointCat/releases"><strong>Download from Releases</strong></a> &nbsp; · &nbsp;
+  <a href="#downloads"><strong>Downloads</strong></a> &nbsp; · &nbsp;
   <a href="#installation">Installation</a> &nbsp; · &nbsp;
   <a href="#customization">Customization</a> &nbsp; · &nbsp;
   <a href="USER_GUIDE.md">User guide</a> &nbsp; · &nbsp;
@@ -23,20 +23,41 @@ Move slowly and the cat pads along behind you. Flick the mouse and it breaks int
 
 > **Pause or resume** with <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>C</kbd> on Windows and Linux, or <kbd>Control</kbd> + <kbd>Option</kbd> + <kbd>C</kbd> on macOS. You can also switch **Enable PointCat** on the Dashboard.
 
+## Downloads
+
+**PointCat 2.0.0** · [Release notes and checksums](https://github.com/raven-0-2/PointCat/releases/tag/2.0.0)
+
+<p align="center">
+  <a href="https://github.com/raven-0-2/PointCat/releases/download/2.0.0/PointCat-2.0.0-x64.msi"><img src="docs/downloads/2.0.0-windows-msi.svg" width="256" alt="Download PointCat 2.0.0 Windows installer (MSI · x64, 6.3 MiB)"></a>
+  <a href="https://github.com/raven-0-2/PointCat/releases/download/2.0.0/PointCat-2.0.0-x64-portable.zip"><img src="docs/downloads/2.0.0-windows-zip.svg" width="256" alt="Download PointCat 2.0.0 Windows portable (ZIP · x64, 6.5 MiB)"></a><br>
+  <a href="https://github.com/raven-0-2/PointCat/releases/download/2.0.0/PointCat-2.0.0-linux-amd64.deb"><img src="docs/downloads/2.0.0-linux-deb.svg" width="256" alt="Download PointCat 2.0.0 Ubuntu 24.04 (DEB · x86-64, 2.9 MiB)"></a>
+  <a href="https://github.com/raven-0-2/PointCat/releases/download/2.0.0/PointCat-2.0.0-linux-x86_64.AppImage"><img src="docs/downloads/2.0.0-linux-appimage.svg" width="256" alt="Download PointCat 2.0.0 Linux AppImage (AppImage · x86-64, 4.5 MiB)"></a><br>
+  <a href="https://github.com/raven-0-2/PointCat/releases/download/2.0.0/PointCat-2.0.0-macOS-source.zip"><img src="docs/downloads/2.0.0-macos-source.svg" width="256" alt="Download PointCat 2.0.0 macOS source kit (ZIP · Intel + Apple Silicon, 815 KiB)"></a>
+</p>
+
+**Wayland add-ons for 2.0.0** · Install the Linux app first, then choose the integration for your desktop. Both are [experimental](#wayland).
+
+<p align="center">
+  <a href="https://github.com/raven-0-2/PointCat/releases/download/2.0.0/PointCat-2.0.0-gnome.zip"><img src="docs/downloads/2.0.0-gnome.svg" width="256" alt="Download PointCat 2.0.0 GNOME extension (Wayland · ZIP, 2.3 KiB)"></a>
+  <a href="https://github.com/raven-0-2/PointCat/releases/download/2.0.0/PointCat-2.0.0-kwin.kwinscript"><img src="docs/downloads/2.0.0-plasma.svg" width="256" alt="Download PointCat 2.0.0 Plasma 6 script (Wayland · KWin, 1.3 KiB)"></a>
+</p>
+
+**PointCat 1.0.0** · [Previous Windows release](https://github.com/raven-0-2/PointCat/releases/tag/v1.0.0)
+
+<p align="center">
+  <a href="https://github.com/raven-0-2/PointCat/releases/download/v1.0.0/PointCat-1.0.0-x64.msi"><img src="docs/downloads/1.0.0-windows-msi.svg" width="256" alt="Download PointCat 1.0.0 Windows installer (MSI · x64, 5.6 MiB)"></a>
+  <a href="https://github.com/raven-0-2/PointCat/releases/download/v1.0.0/PointCat-1.0.0-x64-portable.zip"><img src="docs/downloads/1.0.0-windows-zip.svg" width="256" alt="Download PointCat 1.0.0 Windows portable (ZIP · x64, 5.8 MiB)"></a>
+</p>
+
 ## Installation
 
-Open [GitHub Releases](https://github.com/raven-0-2/PointCat/releases) and look under **Assets** for your platform. Quit any running copy before upgrading.
+Quit any running copy before upgrading. Choose your platform for setup instructions.
 
-| Desktop | Choose this file for v2.0.0 | Support |
-| --- | --- | --- |
-| [Windows 10 or 11](#windows) · x64 | `PointCat-2.0.0-x64.msi` or `PointCat-2.0.0-x64-portable.zip` | Tested on Windows. Includes cursor replacement and recovery. |
-| [Ubuntu 24.04](#linux) · x86-64 | `PointCat-2.0.0-linux-amd64.deb` or `PointCat-2.0.0-linux-x86_64.AppImage` | Tested on a virtual X11 desktop with a compositor. |
-| [GNOME or KDE Plasma 6](#wayland) · Wayland | Linux app plus the matching integration below | Experimental. Requires XWayland. |
-| [macOS 12 or later](#macos) · Apple Silicon or Intel | `PointCat-2.0.0-macOS-source.zip` | Source kit only. Both targets passed Rust checks. A native build and desktop test are still pending. |
+[Windows](#windows) · [Linux](#linux) · [Wayland](#wayland) · [macOS](#macos)
 
 ### Windows
 
-Install the **MSI** and open **PointCat** from Start. For the **portable ZIP**, extract the whole archive and run `pointcat.exe`. Keep `WebView2Loader.dll` next to it.
+On Windows 10 or 11 x64, install the **MSI** and open **PointCat** from Start. For the **portable ZIP**, extract the whole archive and run `pointcat.exe`. Keep `WebView2Loader.dll` next to it.
 
 PointCat needs the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/). The Windows app and installer are unsigned, so Windows may show an unknown-publisher prompt.
 
@@ -44,7 +65,7 @@ Double-click the cat in the notification area to open Settings. Closing Settings
 
 ### Linux
 
-On Ubuntu, open a terminal in the download folder.
+PointCat was tested on Ubuntu 24.04 with a composited virtual X11 desktop. For the DEB package, open a terminal in the download folder.
 
 ```sh
 sudo apt install ./PointCat-2.0.0-linux-amd64.deb
@@ -67,7 +88,7 @@ If FUSE is unavailable, insert `--appimage-extract-and-run` before `--settings`.
 
 ### Wayland
 
-Install the Linux app first. Use the [Wayland setup guide](USER_GUIDE.md#wayland) for the DEB package. For the AppImage, install the matching add-on from Releases.
+Wayland requires XWayland. Use the [Wayland setup guide](USER_GUIDE.md#wayland) for the DEB package. For the AppImage, install the matching [add-on](#downloads).
 
 - **GNOME** — Install `PointCat-2.0.0-gnome.zip` with GNOME Extensions. The extension forwards movement, button state and scroll events available to the shell.
 - **KDE Plasma 6** — Import `PointCat-2.0.0-kwin.kwinscript` under **Window Management → KWin Scripts**. It forwards movement only. Click, drag and scroll reactions are unavailable.
@@ -75,6 +96,8 @@ Install the Linux app first. Use the [Wayland setup guide](USER_GUIDE.md#wayland
 The integration supplies the pause shortcut and keeps the system pointer visible. The event handling was tested on a simulated desktop. Live GNOME and Plasma testing is pending.
 
 ### macOS
+
+The source kit targets macOS 12 or later. Intel and Apple Silicon passed Rust checks. Native builds and desktop testing are still pending.
 
 On a Mac with [Rust](https://rustup.rs/) and Xcode Command Line Tools installed, extract the source kit and run these commands from its folder.
 
