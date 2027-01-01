@@ -125,3 +125,5 @@ try {
     Get-ChildItem -Path "$out\$base*" | Select-Object Name, Length
 } finally { Pop-Location }
 
+& "$PSScriptRoot\tools\package-setup.ps1" -PackageDirectory $out
+

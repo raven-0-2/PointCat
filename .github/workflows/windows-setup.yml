@@ -1,0 +1,60 @@
+name: Build Windows setup EXE
+
+on:
+  workflow_dispatch:
+    inputs:
+      msi_sha256:
+        description: SHA-256 of the released x64 MSI
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  setup:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify the published MSI and build its offline EXE
+        env:
+          MSI_SHA256: ${{ inputs.msi_sha256 }}
+        shell: pwsh
+        run: |
+          $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          if ($version -notmatch '^\d+\.\d+\.\d+$' -or $env:MSI_SHA256 -notmatch '^[a-f0-9]{64}$') {
+            throw 'Invalid version or checksum.'
+          }
+          $name = "PointCat-$version-x64.msi"
+          $null = New-Item -ItemType Directory dist
+          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$version/$name"
+          Invoke-WebRequest -Uri $url -OutFile "dist/$name"
+          if ((Get-FileHash "dist/$name").Hash -ne $env:MSI_SHA256) { throw 'MSI checksum mismatch' }
+          ./tools/package-setup.ps1
+      - name: Test installation and removal on the disposable runner
+        shell: pwsh
+        run: |
+          $exe = (Get-Item dist/*-setup.exe).FullName
+          $msi = (Get-Item dist/*.msi).FullName
+          $dest = Join-Path $env:LOCALAPPDATA 'Programs\PointCat'
+          if (Test-Path $dest) { throw 'Expected a clean runner' }
+          $install = Start-Process -FilePath $exe -ArgumentList '/passive' -WindowStyle Hidden -Wait -PassThru
+          if ($install.ExitCode) { throw "Installation failed ($($install.ExitCode))" }
+          $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          if ((Get-Item "$dest/PointCat.exe").VersionInfo.ProductVersion -ne $version) { throw 'Wrong app version' }
+          Get-FileHash "$dest/PointCat.exe","$dest/WebView2Loader.dll" | Format-List
+          $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'PointCat.lnk'
+          if (!(Test-Path $link)) { throw 'Start menu shortcut missing' }
+          $remove = Start-Process -FilePath msiexec.exe -ArgumentList "/x `"$msi`" /quiet /norestart" -WindowStyle Hidden -Wait -PassThru
+          if ($remove.ExitCode -or (Test-Path "$dest/PointCat.exe") -or (Test-Path $link)) { throw 'Removal failed' }
+      - name: Save the tested installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: PointCat-Windows
+          path: dist/*-setup.exe
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
