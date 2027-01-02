@@ -8,10 +8,10 @@ PointCat draws an original animated cat that follows your mouse. It runs locally
 
 | Platform | What to use | Cursor behaviour |
 | --- | --- | --- |
-| Windows 10/11 x64 | MSI or portable ZIP | The centre of the ball is the click point. The original Windows watchdog protects the cursor. |
+| Windows 10/11 x64 | Setup EXE, MSI or portable ZIP | The centre of the ball is the click point. A watchdog protects the cursor. |
 | Ubuntu 24.04 x86-64, X11 | Debian package or AppImage | A composited X11 session supports a click-through overlay, XInput2 reactions and XFixes cursor replacement with an independent helper. |
 | GNOME or KDE Plasma 6, Wayland | Linux build, XWayland and the matching optional integration | The cat follows a visible system pointer. Position updates come from the desktop shell. |
-| Mac with Apple Silicon or Intel | macOS source kit | The cat follows a visible native pointer. The Rust code was checked on both targets. Native build and desktop testing require a Mac. |
+| macOS 12+ on Apple silicon or Intel | Universal DMG | The cat follows the visible Mac pointer. |
 
 ## Linux
 
@@ -57,6 +57,18 @@ sh /usr/share/pointcat/install-integration.sh kde
 
 ## macOS
 
+1. Download [PointCat for Mac](https://github.com/raven-0-2/PointCat/releases/download/2.0.0/PointCat-2.0.0-macOS.dmg) and open the DMG.
+2. Drag **PointCat** to the **Applications** shortcut. Eject the disk image and open PointCat from Applications.
+3. Open Settings from the cat in the menu bar. Press **Control+Option+C** to pause or resume.
+
+The app is signed locally and has no Apple notarization. If macOS reports an unidentified developer, review [Apple’s guidance on opening downloaded apps](https://support.apple.com/en-us/102445). Only proceed if you trust the source. You can compare the DMG checksum with the one in [the release notes](https://github.com/raven-0-2/PointCat/releases/tag/2.0.0).
+
+For automatic move-aside, grant PointCat Accessibility permission in System Settings if desired. It checks the focused role only. Keep the native pointer as your click target.
+
+### Building on macOS
+
+Only developers rebuilding the app need these tools. The **Build macOS DMG** workflow in GitHub Actions also builds and checks the universal disk image on a hosted Mac.
+
 The source ZIP includes `build-macos.command`. Use macOS 12 or later with Xcode Command Line Tools and Rust installed via rustup. If the tools are missing, run `xcode-select --install` and install [Rust](https://rustup.rs/). From Terminal in the extracted folder, run the following commands.
 
 ```sh
@@ -65,8 +77,6 @@ bash build-macos.command
 ```
 
 The script builds both architectures, combines them with lipo, signs the application locally and creates `dist/PointCat-2.0.0-macOS.dmg`. Use `bash build-macos.command --native` for just the current architecture. The first build needs the Rust toolchain and dependency downloads. Set `CARGO_NET_OFFLINE=true` to build from a prepared cache. The application has no online service. The locally signed build is not notarized.
-
-After a successful build, open the DMG and drag PointCat to Applications. Try the menu bar icon, **Control+Option+C**, and the Settings preview. For automatic move-aside, grant PointCat Accessibility permission in System Settings if desired. It checks the focused role only. Keep the native pointer as your click target.
 
 ## Differences across desktops
 
@@ -78,11 +88,13 @@ Double-click the cat in the notification area to open Settings, or right-click i
 
 Windows 10 or 11 x64 and the Microsoft Edge WebView2 Runtime are required. The installer works offline. If the runtime is missing, install Microsoft's x64 WebView2 Evergreen Standalone Installer from offline media first.
 
-1. Quit any other copy of PointCat, including milestone builds.
-2. Double-click `PointCat-2.0.0-x64.msi`. It installs for the current user in `%LOCALAPPDATA%\Programs\PointCat`. Launch **PointCat** from Start.
-3. For portable use, extract the entire ZIP into a folder and open `pointcat.exe`. Keep `WebView2Loader.dll` beside it. Opening PointCat again brings Settings to the front of the existing instance.
+Quit any running copy and choose one option.
 
-The app and MSI are unsigned. Windows may display an unknown-publisher prompt. Start with Windows is off by default. If enabled, it points to the current executable through the current user's Run key. Turn it off before moving or removing that copy. Quit PointCat, then uninstall through Windows Settings > Apps or remove the extracted portable folder.
+- **Setup EXE** — Double-click [PointCat-2.0.0-x64-setup.exe](https://github.com/raven-0-2/PointCat/releases/download/2.0.0/PointCat-2.0.0-x64-setup.exe), confirm installation and launch **PointCat** from Start.
+- **MSI** — Open `PointCat-2.0.0-x64.msi`. This is the same installer included in the EXE. Both install to `%LOCALAPPDATA%\Programs\PointCat` for the current Windows account.
+- **Portable ZIP** — Extract the entire ZIP into a folder and open `pointcat.exe`. Keep `WebView2Loader.dll` beside it. Opening PointCat again brings Settings to the front of the existing instance.
+
+The app and both installers are unsigned. Windows may display an unknown-publisher prompt. Start with Windows is off by default. If enabled, it points to the current executable through the current user's Run key. Turn it off before moving or removing that copy. Quit PointCat, then uninstall through Windows Settings > Apps or remove the extracted portable folder.
 
 ## Open Settings
 
@@ -171,6 +183,10 @@ The app and helper write separate UTC logs in `%LOCALAPPDATA%\PointCat\logs\app.
 
 To try the fix, let Windows lock or turn off the display, wake it and sign back in. PointCat should return automatically unless you paused it yourself. If it stops, compare events by timestamp and PID in the two logs. Ctrl+Alt+C should still work after waking.
 
+## Build from source
+
+PointCat uses Tauri 2, Rust and HTML Canvas. The frontend lives in `ui/` and needs no bundler. Choose [Windows](#windows-build-and-tests), [Linux](#linux-build-and-tests) or [macOS](#building-on-macos).
+
 ## Linux build and tests
 
 On Ubuntu 24.04 install stable Rust via [rustup](https://rustup.rs/) and the packages below. The [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) cover other distributions.
@@ -212,4 +228,6 @@ For a desktop regression test, quit PointCat and run `.\tools\test-settings-poin
 
 The session test simulates lock and resume for its own instance, then stops its own watchdog once to verify recovery. Run `.\tools\test-session.ps1 -WithSettings -Exe .\src-tauri\target\release\pointcat.exe` to include the Settings window in this test.
 
-The Node test uses built-in modules only. Node is optional for packaging. The Windows Installer COM API and makecab produce the MSI locally. The executable and loader are under `src-tauri\target\release`, and the MSI and portable ZIP are under `dist`. Use `.\build.ps1` without switches for a debug build. The reference videos are never bundled.
+The Node test uses built-in modules only. Node is optional for packaging. The Windows Installer COM API and makecab produce the MSI locally. The executable and loader are under `src-tauri\target\release`. The setup EXE, MSI and portable ZIP are under `dist`. Use `.\build.ps1` without switches for a debug build. The reference videos are never bundled.
+
+To package an existing MSI, run `.\tools\package-setup.ps1 -PackageDirectory .\dist`. The script uses the 64-bit .NET Framework compiler and verifies the embedded MSI against the original SHA-256. The **Build Windows setup EXE** workflow accepts the published MSI checksum, tests installation and removal on a fresh Windows runner and saves the tested EXE.
