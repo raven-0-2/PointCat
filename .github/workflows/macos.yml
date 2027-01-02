@@ -30,8 +30,8 @@ jobs:
           app="$mount/PointCat.app"
           test "$(readlink "$mount/Applications")" = /Applications
           codesign --verify --strict --all-architectures --verbose=2 "$app"
-          lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/pointcat"
           lipo -archs "$app/Contents/MacOS/pointcat"
+          lipo "$app/Contents/MacOS/pointcat" -verify_arch arm64 x86_64
           ditto "$app" "$RUNNER_TEMP/PointCat.app"
           shasum -a 256 "${image[0]}"
       - name: Save the disk image
